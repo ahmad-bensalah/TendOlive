@@ -117,3 +117,37 @@ def test_api_clears_all_tenders(store, client):
     assert r.status_code == 200 and r.json() == {"deleted": 3}
     assert client.get("/api/tenders").json() == {"tenders": []}
     assert client.delete("/api/tenders").json() == {"deleted": 0}
+
+
+# ---------------------------------------------------------------- bid decision
+def test_a_decision_survives_n8n_sending_the_tender_again(store):
+    tenders.save(tender("A"))
+    assert tenders.set_decision("A", {"decision": "no_bid", "reason": "No health reference"})["decision"]["decision"] == "no_bid"
+    tenders.save(tender("A"))  # n8n's next run stores a new analysis
+    assert tenders.get("A")["decision"] == {"decision": "no_bid", "reason": "No health reference"}
+    assert tenders.clear_decision("A") is not None and "decision" not in tenders.get("A")
+    assert tenders.set_decision("unknown", {"decision": "bid"}) is None
+    assert tenders.clear_decision("unknown") is None
+
+
+def test_api_records_changes_and_reopens_a_decision(store, client):
+    tenders.save(tender("BOAMP/26-101240"))
+    url = "/api/tenders/BOAMP%2F26-101240/decision"
+    r = client.put(url, json={"decision": "bid"})
+    assert r.status_code == 200 and r.json()["decision"] == {"decision": "bid", "reason": None}
+    r = client.put(url, json={"decision": "no_bid", "reason": "  Missing the PMP certificate  "})
+    assert r.json()["decision"] == {"decision": "no_bid", "reason": "Missing the PMP certificate"}
+    assert client.get("/api/tenders").json()["tenders"][0]["decision"]["decision"] == "no_bid"
+    # The decision route must not be taken for a delete of the tender itself.
+    assert client.delete(url).json()["tender_id"] == "BOAMP/26-101240"
+    assert stored_ids() == ["BOAMP/26-101240"] and "decision" not in tenders.get("BOAMP/26-101240")
+
+
+def test_api_refuses_a_no_bid_without_a_reason(store, client):
+    tenders.save(tender("TN-1"))
+    for body in ({"decision": "no_bid"}, {"decision": "no_bid", "reason": "  "}, {"decision": "no_bid", "reason": "no"},
+                 {"decision": "no_bid", "reason": "x" * 301}, {"decision": "maybe"}):
+        assert client.put("/api/tenders/TN-1/decision", json=body).status_code == 422, body
+    assert "decision" not in tenders.get("TN-1")
+    assert client.put("/api/tenders/TN-9/decision", json={"decision": "bid"}).status_code == 404
+    assert client.delete("/api/tenders/TN-9/decision").status_code == 404

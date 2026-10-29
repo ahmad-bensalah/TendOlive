@@ -1,18 +1,20 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useReducer, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
-  AlertTriangle, ArrowLeft, Award, Banknote, Building2, CalendarDays, CheckCircle2, Download, ExternalLink, FileDown, Globe2, Handshake,
+  AlertTriangle, ArrowLeft, Award, Banknote, Building2, CalendarDays, CheckCircle2, Download, ExternalLink, FileDown, Flag, Globe2, Handshake,
   History, Info, Landmark, Lightbulb, Link2, ListChecks, Loader2, Mail, MapPin, Phone, Plus, Presentation, Quote, Scale, ShieldAlert,
   ShieldCheck, Sparkles, Swords, Target, Trophy, Users,
 } from 'lucide-react'
 import {
-  Avatar, Badge, Bar, Card, CardHeader, Chips, ConfirmDialog, cx, DeckBadge, Donut, Empty, ErrorNote, fitTone, Loading, SidePanel, statusTone, Tabs, Tip,
+  Avatar, Badge, Bar, Card, CardHeader, Chips, CoverageBadge, ConfirmDialog, cx, DeckBadge, Donut, Empty, ErrorNote, fitTone, Loading, SidePanel, statusTone, tabPanel, Tabs, Tip,
 } from '../components/ui'
 import {
-  analysisFor, daysLeft, deadlineLabel, draftProposal, fmtDate, ORIGIN_LABEL, personRole, rememberTender, STATUS_LABEL, tenderById,
-  type Analysis, type Match, type Status, type Tender,
+  analysisFor, daysLeft, deadlineLabel, draftProposal, fmtDate, originLabel, personRole, rememberTender, statusLabel, tenderById, TENDERS_CHANGED,
+  withDeck, type Analysis, type Decision, type Match, type Status, type Tender,
 } from '../lib/data'
-import { ApiError, errorText, tender as fetchTender, type LoadState } from '../lib/api'
+import { ApiError, errorText, recordDecision, reopenTender, tender as fetchTender, type LoadState } from '../lib/api'
+// `t` is the tender throughout this file, so the translation function is `tr` here.
+import { t as tr } from '../lib/i18n'
 import {
   deckPath, isActive, projectTypeFor, run, runs, startDeck, STEPS, STUDIO, studioId, studioTender, studioTenders, templates,
   type BuyerProfile, type Comparable, type DeckParams, type Run, type RunStep, type StudioInput, type Template,
@@ -43,6 +45,12 @@ export default function TenderWorkspace() {
   const [tab, setTab] = useState<TabId>(() => params.get('tab') === 'proposal' ? 'proposal' : 'overview')
   const studio = useStudio(id)
   const deck = studio.view.state === 'ready' ? studio.view.run : null
+  // A decision recorded here (or a refresh of the saved copy) changes the tender in the browser cache: draw it again.
+  const [, refresh] = useReducer((n: number) => n + 1, 0)
+  useEffect(() => {
+    window.addEventListener(TENDERS_CHANGED, refresh)
+    return () => window.removeEventListener(TENDERS_CHANGED, refresh)
+  }, [])
   if (!t) {
     if (state === 'loading') return <Loading text="Loading the tender…" />
     if (state === 'error') return <div className="space-y-4"><ErrorNote message={`Could not load this tender from the RAG service: ${error}`} onRetry={() => setAttempt(n => n + 1)} /><Link className="btn-secondary" to="/tenders">Back to tenders</Link></div>
@@ -52,18 +60,18 @@ export default function TenderWorkspace() {
 
   return (
     <div className="space-y-5">
-      <Link to="/tenders" className="inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-ink"><ArrowLeft size={16} />Tenders <span className="text-ink-faint">/</span> <span className="font-medium text-primary">{t.id}</span></Link>
+      <Link to="/tenders" className="inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-ink"><ArrowLeft size={16} />Tenders <span className="text-ink-muted">/</span> <span className="font-medium text-primary">{t.id}</span></Link>
 
       <Card className="p-6">
         <div className="flex flex-wrap items-start justify-between gap-5">
           <div className="flex min-w-0 gap-4">
             <span className="grid h-14 w-14 shrink-0 place-items-center rounded-card bg-primary-soft text-primary"><Building2 size={26} /></span>
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2"><h1 className="text-[22px] font-semibold leading-tight tracking-tight">{t.title}</h1><Badge tone={statusTone(t.status)}>{STATUS_LABEL[t.status]}</Badge></div>
+              <div className="flex flex-wrap items-center gap-2"><h1 className="text-[22px] font-semibold leading-tight tracking-tight">{t.title}</h1><Badge tone={statusTone(withDeck(t.status, deck?.status))}>{statusLabel(withDeck(t.status, deck?.status))}</Badge></div>
               <p className="mt-1 text-sm text-ink-muted">{t.client}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <DeckBadge status={deck?.status} />
             {a && <button className="btn-secondary" onClick={() => download(t, a)}><Download size={16} />Export</button>}
             {a && <button className="btn-primary" onClick={() => setTab('proposal')}><Presentation size={16} />Proposal</button>}
@@ -82,17 +90,19 @@ export default function TenderWorkspace() {
         <Card><Empty icon={ShieldAlert} title="Not analysed" text={t.summary} /></Card>
       ) : (
         <>
-          <Tabs<TabId> value={tab} onChange={setTab} tabs={[
+          <Tabs<TabId> id="tender" label="Tender sections" value={tab} onChange={setTab} tabs={[
             { id: 'overview', label: 'Overview' }, { id: 'requirements', label: 'Requirements', count: a.requirements_matrix.length },
             { id: 'team', label: 'Team', count: a.team_proposal?.size }, { id: 'gaps', label: 'Gaps', count: a.knowledge_gaps.length },
             { id: 'prospect', label: 'Prospect' }, { id: 'market', label: 'Market' }, { id: 'proposal', label: 'Proposal' }]} />
-          {tab === 'overview' && <Overview t={t} a={a} go={setTab} />}
+          <div {...tabPanel('tender', tab)} className="focus:outline-none">
+          {tab === 'overview' && <Overview t={t} a={a} studio={studio} go={setTab} />}
           {tab === 'requirements' && <Requirements a={a} />}
           {tab === 'team' && <TeamTab a={a} />}
           {tab === 'gaps' && <Gaps a={a} />}
           {tab === 'prospect' && <ProspectTab t={t} studio={studio} />}
           {tab === 'market' && <MarketTab t={t} studio={studio} />}
           {tab === 'proposal' && <ProposalTab t={t} a={a} studio={studio} />}
+          </div>
         </>
       )}
     </div>
@@ -110,21 +120,22 @@ function Fact({ icon: Icon, label, value }: { icon: typeof Target; label: string
 }
 
 // ---------------------------------------------------------------- overview
-function Overview({ a, go }: { t: Tender; a: Analysis; go: (t: TabId) => void }) {
+function Overview({ t, a, studio, go }: { t: Tender; a: Analysis; studio: Studio; go: (t: TabId) => void }) {
   const rows = a.requirements_matrix
   const c = (s: Status) => rows.filter(r => r.status === s).length
   const overall = a.fit_score.overall
   const blocking = a.knowledge_gaps.filter(g => g.mandatory)
   return (
     <div className="grid gap-5 lg:grid-cols-3">
+      <DecisionStrip t={t} a={a} studio={studio} go={go} />
       <Card className="p-5">
         <CardHeader icon={Target} title="Fit score" hint="Recorded coverage of the requirements by OliveSoft knowledge. It is not a probability of winning." />
         <div className="flex items-center gap-6">
-          <Donut size={136} stroke={18} segments={[{ value: c('covered'), color: '#2557F2' }, { value: c('partial'), color: '#9DB5FA' }, { value: c('missing'), color: '#DC2626' }]}
+          <Donut size={136} stroke={18} segments={[{ value: c('covered'), className: 'text-brand' }, { value: c('partial'), className: 'text-warn' }, { value: c('missing'), className: 'text-bad' }]}
             center={<div><div className="text-[28px] font-semibold leading-none">{overall ?? '–'}<span className="text-base">%</span></div><div className="mt-1 text-[11px] text-ink-muted">overall</div></div>} />
           <ul className="space-y-2.5 text-[13px]">
-            {([['covered', 'bg-primary', 'Covered'], ['partial', 'bg-[#9DB5FA]', 'Partial'], ['missing', 'bg-bad', 'Missing']] as const).map(([k, color, label]) =>
-              <li key={k} className="flex items-center gap-2"><span className={`h-2.5 w-2.5 rounded-full ${color}`} />{label}<b className="ml-auto pl-4">{c(k)}</b></li>)}
+            {([['covered', 'bg-brand', 'Covered'], ['partial', 'bg-warn', 'Partial'], ['missing', 'bg-bad', 'Missing']] as const).map(([k, color, label]) =>
+              <li key={k} className="flex items-center gap-2"><span className={`h-2.5 w-2.5 rounded-full ${color}`} />{tr(label)}<b className="ml-auto pl-4">{c(k)}</b></li>)}
           </ul>
         </div>
       </Card>
@@ -134,14 +145,14 @@ function Overview({ a, go }: { t: Tender; a: Analysis; go: (t: TabId) => void })
         <div className="space-y-3.5">
           {FIT.map(([k, label]) => {
             const v = a.fit_score[k]
-            return <div key={k}><div className="mb-1.5 flex justify-between text-[13px]"><span>{label}</span><b className={v == null ? 'font-normal text-ink-faint' : ''}>{v == null ? 'n/a' : `${v}%`}</b></div><Bar value={v} tone={fitTone(v)} /></div>
+            return <div key={k}><div className="mb-1.5 flex justify-between text-[13px]"><span>{label}</span><b className={v == null ? 'font-normal text-ink-muted' : ''}>{v == null ? 'n/a' : `${v}%`}</b></div><Bar value={v} tone={fitTone(v)} /></div>
           })}
         </div>
       </Card>
 
       <Card className="p-5">
         <CardHeader icon={AlertTriangle} title="Blocking gaps" tone={blocking.length ? 'bad' : 'primary'} action={<button className="text-sm font-semibold text-primary" onClick={() => go('gaps')}>All gaps</button>} />
-        {blocking.length === 0 ? <p className="flex items-center gap-2 text-sm text-primary"><CheckCircle2 size={18} />No mandatory gap.</p> : (
+        {blocking.length === 0 ? <p className="flex items-center gap-2 text-sm text-brand-deep"><CheckCircle2 size={18} />No mandatory gap.</p> : (
           <ul className="space-y-2.5">{blocking.slice(0, 4).map((g, i) => <li key={i} className="rounded-ctl bg-bad-soft/60 px-3 py-2.5 text-[13px]"><div className="font-medium">{g.requirement}</div><div className="text-ink-muted">{g.gap}</div></li>)}</ul>
         )}
       </Card>
@@ -163,11 +174,168 @@ function Overview({ a, go }: { t: Tender; a: Analysis; go: (t: TabId) => void })
         <CardHeader icon={Award} title="Strongest evidence" />
         <ul className="space-y-2.5">
           {a.matches.slice(0, 4).map(m => (
-            <li key={m.doc_id} className="flex items-start gap-2.5 text-[13px]"><CheckCircle2 size={16} className="mt-0.5 shrink-0 text-primary" /><div className="min-w-0"><div className="truncate font-medium">{m.title}</div><div className="text-ink-muted">{ORIGIN_LABEL[m.origin] ?? m.origin}</div></div></li>
+            <li key={m.doc_id} className="flex items-start gap-2.5 text-[13px]"><CheckCircle2 size={16} className="mt-0.5 shrink-0 text-brand" /><div className="min-w-0"><div className="truncate font-medium">{m.title}</div><div className="text-ink-muted">{originLabel(m.origin)}</div></div></li>
           ))}
         </ul>
       </Card>
     </div>
+  )
+}
+
+// ---------------------------------------------------------------- bid decision
+const REASON = { min: 3, max: 300 }
+
+/** Where the system's recommendation comes from: n8n's matrix summary, in the proposal studio's copy of the tender. */
+function recommendationOf(t: Tender, studio: Studio): { verdict?: { label: string; tone: 'good' | 'warn' | 'bad' }; reason?: string; none?: string } {
+  const { view } = studio
+  if (view.state === 'loading') return { none: tr('Reading the recommendation from the proposal studio…') }
+  if (view.state === 'down') return { none: tr('The proposal studio does not answer: no recommendation to show.') }
+  if (view.state === 'missing') {
+    return { none: t.id.startsWith('LIVE-') ? tr('A manual analysis has no system recommendation.')
+      : tr('No system recommendation: n8n recommends for the fit, open tenders it sends to the proposal studio (top 10).') }
+  }
+  const summary = view.input.matrix?.summary
+  const verdict = RECOMMENDATION[summary?.recommendation ?? '']
+  if (!verdict) return { none: tr('The proposal studio\'s copy of this tender has no bid recommendation.') }
+  return { verdict: { ...verdict, label: tr(verdict.label) }, reason: summary?.recommendation_reason }
+}
+
+/** The bid manager's call, at the top of the Overview, next to the evidence it rests on. The recommendation is advice
+ * shown beside the buttons, never a preselected answer. */
+function DecisionStrip({ t, a, studio, go }: { t: Tender; a: Analysis; studio: Studio; go: (t: TabId) => void }) {
+  const decision = t.decision
+  // 'pick': the two buttons; 'reason': the no-bid reason being written.
+  const [mode, setMode] = useState<'view' | 'pick' | 'reason'>(decision ? 'view' : 'pick')
+  const [reason, setReason] = useState(decision?.decision === 'no_bid' ? decision.reason ?? '' : '')
+  const [tried, setTried] = useState(false)
+  const [saving, setSaving] = useState<Decision['decision'] | 'reopen' | null>(null)
+  const [error, setError] = useState('')
+  const [saved, setSaved] = useState('')
+  const [retry, setRetry] = useState<(() => void) | null>(null)
+  // The decision shown first comes from this browser's copy; it is checked against the RAG service before it can change.
+  const [check, setCheck] = useState<'checking' | 'ok' | 'down'>('checking')
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    let live = true
+    setCheck('checking')
+    fetchTender(t.id).then(item => {
+      if (!live) return
+      if (item) rememberTender(item)
+      setCheck('ok')
+    }).catch(() => { if (live) setCheck('down') })
+    return () => { live = false }
+  }, [t.id, attempt])
+  // Another browser's decision arrived with the check: show it rather than the buttons.
+  useEffect(() => { if (!saving && !error) setMode(m => m === 'pick' && decision ? 'view' : m) }, [decision?.decision, decision?.reason])
+
+  const rec = recommendationOf(t, studio)
+  const blocking = a.knowledge_gaps.filter(g => g.mandatory).length
+  const d = daysLeft(t.deadline)
+  const reasonOk = reason.trim().length >= REASON.min && reason.trim().length <= REASON.max
+  const busy = saving !== null
+  const locked = check !== 'ok'
+
+  async function run(kind: NonNullable<typeof saving>, call: () => Promise<Parameters<typeof rememberTender>[0]>, done: string) {
+    setSaving(kind); setError(''); setSaved(''); setRetry(null)
+    try {
+      rememberTender(await call())
+      setMode(kind === 'reopen' ? 'pick' : 'view')
+      if (kind !== 'no_bid') setReason('')
+      setTried(false)
+      setSaved(done)
+    } catch (err) {
+      setError(errorText(err))
+      setRetry(() => () => run(kind, call, done))
+    } finally {
+      setSaving(null)
+    }
+  }
+  const bid = () => run('bid', () => recordDecision(t.id, { decision: 'bid', reason: null }), tr('Bid recorded.'))
+  const noBid = () => {
+    setTried(true)
+    if (!reasonOk) return
+    run('no_bid', () => recordDecision(t.id, { decision: 'no_bid', reason: reason.trim() }), tr('No-bid recorded.'))
+  }
+  const reopen = () => run('reopen', () => reopenTender(t.id), tr('Decision removed: the tender is back in review.'))
+
+  const actions = mode === 'view' ? (
+    <button className="btn-secondary" disabled={busy || locked} onClick={() => { setSaved(''); setMode('pick') }}>{tr('Change decision')}</button>
+  ) : mode === 'pick' ? (
+    <div className="flex flex-wrap gap-2">
+      <button className="btn-primary" disabled={busy || locked} onClick={bid}>
+        {saving === 'bid' ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}{tr('Bid')}</button>
+      <button className="btn-secondary" disabled={busy || locked} onClick={() => { setSaved(''); setMode('reason') }}>{tr('No-bid')}</button>
+      {decision && <button className="btn-ghost" disabled={busy} onClick={() => { setError(''); setMode('view') }}>{tr('Cancel')}</button>}
+    </div>
+  ) : null
+
+  return (
+    <Card className="p-5 lg:col-span-3">
+      <CardHeader icon={Flag} title={tr('Bid decision')} tone={decision?.decision === 'no_bid' ? 'bad' : decision ? 'brand' : 'primary'}
+        hint={tr('Your call, recorded for everyone. The recommendation and the evidence below are there to inform it, not to make it.')}
+        action={actions} />
+
+      {mode === 'view' && decision && (
+        <div className="mb-4 flex flex-wrap items-start gap-3 rounded-ctl bg-canvas px-4 py-3">
+          <Badge tone={decision.decision === 'bid' ? 'good' : 'neutral'}>{decision.decision === 'bid' ? tr('Bid') : tr('No-bid')}</Badge>
+          {decision.reason && <p className="min-w-0 flex-1 basis-60 text-sm"><span className="text-ink-muted">{tr('Reason:')}</span> {decision.reason}</p>}
+        </div>
+      )}
+
+      <dl className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        <div className="min-w-0 sm:col-span-2 lg:col-span-1">
+          <dt className="text-[12px] text-ink-muted">{tr('System recommendation')}</dt>
+          <dd className="mt-1">{rec.verdict ? <Badge tone={rec.verdict.tone}>{rec.verdict.label}</Badge> : <span className="text-[13px] text-ink-muted">{tr('None')}</span>}</dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-[12px] text-ink-muted">{tr('Blocking gaps')}</dt>
+          <dd className="mt-1">{blocking
+            ? <button className="font-medium text-bad-ink hover:underline" onClick={() => go('gaps')}>{blocking} · {tr('see the gaps')}</button>
+            : <span className="font-medium">{tr('None')}</span>}</dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-[12px] text-ink-muted">{tr('Fit')}</dt>
+          <dd className="mt-1 font-medium">{a.fit_score.overall == null ? '–' : `${a.fit_score.overall} %`}</dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-[12px] text-ink-muted">{tr('Deadline')}</dt>
+          <dd className={cx('mt-1 font-medium', d != null && d < 0 && 'text-ink-muted')}>{deadlineLabel(d)}</dd>
+        </div>
+      </dl>
+      <p className="mt-3 text-[13px] text-ink-muted">{rec.reason ?? rec.none}</p>
+      {d != null && d < 0 && !decision && <p className="mt-2 text-[13px] text-ink-muted">{tr('The deadline has passed. You can still record a decision, for the record.')}</p>}
+
+      {mode === 'reason' && (
+        <form className="mt-4 space-y-3 border-t border-line pt-4" onSubmit={e => { e.preventDefault(); noBid() }}>
+          <label className="block">
+            <span className="mb-1.5 flex items-center justify-between gap-2 text-[13px] font-medium">{tr('Why no-bid?')}
+              <span className={cx('text-[12px] font-normal', tried && !reasonOk ? 'text-bad-ink' : 'text-ink-muted')}>{reason.trim().length}/{REASON.max}</span></span>
+            <textarea className="input h-auto py-2" rows={2} maxLength={REASON.max} value={reason} autoFocus disabled={busy}
+              onChange={e => setReason(e.target.value)} aria-invalid={tried && !reasonOk} aria-describedby="nobid-help"
+              placeholder={tr('e.g. No health-sector reference, and the PMP certificate is missing')} />
+          </label>
+          <p id="nobid-help" className={cx('text-[12px]', tried && !reasonOk ? 'text-bad-ink' : 'text-ink-muted')}>
+            {tr('Required: {min} to {max} characters. It is kept with the decision.', { min: REASON.min, max: REASON.max })}</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" className="btn-primary" disabled={busy || locked}>
+              {saving === 'no_bid' && <Loader2 size={16} className="animate-spin" />}{tr('Record no-bid')}</button>
+            <button type="button" className="btn-ghost" disabled={busy} onClick={() => { setError(''); setTried(false); setMode(decision ? 'view' : 'pick') }}>{tr('Cancel')}</button>
+          </div>
+        </form>
+      )}
+
+      {mode === 'pick' && decision && (
+        <p className="mt-3 text-[13px] text-ink-muted">{tr('Or')} <button className="font-medium text-primary hover:underline disabled:opacity-50" disabled={busy || locked} onClick={reopen}>
+          {saving === 'reopen' && <Loader2 size={12} className="mr-1 inline animate-spin" />}{tr('remove the decision')}</button> {tr('to put the tender back in review.')}</p>
+      )}
+
+      {check === 'checking' && <p className="mt-3 flex items-center gap-2 text-[13px] text-ink-muted" role="status"><Loader2 size={14} className="animate-spin" />{tr('Checking the recorded decision…')}</p>}
+      {check === 'down' && <ErrorNote className="mt-3" onRetry={() => setAttempt(n => n + 1)}
+        message={tr('The RAG service does not answer: this is the decision saved in this browser, and it cannot be changed until the service answers.')} />}
+      {error && <ErrorNote className="mt-3" message={error} onRetry={retry ?? undefined} />}
+      <p className="sr-only" role="status">{saved}</p>
+      {saved && <p className="mt-3 flex items-center gap-2 text-[13px] text-brand-deep" aria-hidden><CheckCircle2 size={14} />{saved}</p>}
+    </Card>
   )
 }
 
@@ -182,7 +350,7 @@ function Requirements({ a }: { a: Analysis }) {
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-3 p-4">
         <Chips value={filter} onChange={setFilter} items={[{ id: 'all', label: 'All', count: a.requirements_matrix.length }, { id: 'missing', label: 'Missing', count: c('missing') }, { id: 'partial', label: 'Partial', count: c('partial') }, { id: 'covered', label: 'Covered', count: c('covered') }]} />
-        <span className="flex items-center gap-1.5 text-[12px] text-ink-muted">Click a row to see its evidence</span>
+        <span className="flex items-center gap-1.5 text-[12px] text-ink-muted">Open a requirement to see its evidence</span>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
@@ -190,18 +358,22 @@ function Requirements({ a }: { a: Analysis }) {
           <tbody>
             {rows.map(({ r, i }) => (
               <tr key={i} onClick={() => setOpen(i)} className={`cursor-pointer ${open === i ? 'bg-primary-soft/60' : 'hover:bg-canvas/60'}`}>
-                <td className="td"><div className="font-medium">{r.requirement}</div>{!r.mandatory && <div className="text-[12px] text-ink-muted">Optional</div>}</td>
+                <td className="td">
+                  {/* The row opens the evidence on click; this button is the same action for the keyboard and screen readers. */}
+                  <button type="button" aria-haspopup="dialog" aria-expanded={open === i} onClick={e => { e.stopPropagation(); setOpen(i) }}
+                    className="text-left font-medium hover:text-primary hover:underline">{r.requirement}</button>
+                  {!r.mandatory && <div className="text-[12px] text-ink-muted">Optional</div>}</td>
                 <td className="td capitalize text-ink-muted">{r.category}</td>
-                <td className="td"><Badge tone={statusTone(r.status)}>{r.status}</Badge></td>
-                <td className="td"><div className="flex items-center gap-2"><Bar value={Math.min(100, (r.found / r.needed) * 100)} tone={r.status === 'missing' ? 'bad' : 'primary'} className="w-16" /><span className="text-[12px]">{r.found}/{r.needed}</span></div></td>
-                <td className="td"><Badge tone={r.origin === 'cv_document' ? 'info' : 'neutral'}>{r.origin ? ORIGIN_LABEL[r.origin] : 'None'}</Badge></td>
+                <td className="td"><CoverageBadge status={r.status} /></td>
+                <td className="td"><div className="flex items-center gap-2"><Bar value={Math.min(100, (r.found / r.needed) * 100)} tone={r.status === 'missing' ? 'bad' : r.status === 'partial' ? 'warn' : 'brand'} className="w-16" /><span className="text-[12px]">{r.found}/{r.needed}</span></div></td>
+                <td className="td"><Badge tone={r.origin === 'cv_document' ? 'info' : 'neutral'}>{r.origin ? originLabel(r.origin) : 'None'}</Badge></td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       <SidePanel open={!!sel} onClose={() => setOpen(null)} title={sel?.requirement}
-        subtitle={sel && <div className="flex flex-wrap items-center gap-2"><Badge tone={statusTone(sel.status)}>{sel.status}</Badge><Badge>{sel.found} of {sel.needed}</Badge><span className="text-[12px] capitalize text-ink-muted">{sel.category}</span></div>}>
+        subtitle={sel && <div className="flex flex-wrap items-center gap-2"><CoverageBadge status={sel.status} /><Badge>{sel.found} of {sel.needed}</Badge><span className="text-[12px] capitalize text-ink-muted">{sel.category}</span></div>}>
         {selM?.matches.map(m => <EvidenceCard key={m.doc_id} m={m} />)}
         {selM?.closest && <div className="rounded-ctl border border-line bg-canvas px-4 py-3 text-[13px]"><div className="font-semibold">Closest, not qualifying</div><div className="mt-0.5">{selM.closest.title}</div></div>}
         {selM && !selM.matches.length && !selM.closest && <Empty icon={ShieldAlert} title="No evidence" text="Nothing in the knowledge base qualifies." />}
@@ -214,7 +386,7 @@ function EvidenceCard({ m }: { m: Match }) {
   const e = m.evidence
   return (
     <div className="rounded-card border border-line p-4">
-      <div className="flex items-start justify-between gap-2"><div className="font-semibold leading-snug">{m.title}</div><Badge tone={m.origin === 'cv_document' ? 'info' : 'neutral'}>{ORIGIN_LABEL[m.origin] ?? m.origin}</Badge></div>
+      <div className="flex items-start justify-between gap-2"><div className="font-semibold leading-snug">{m.title}</div><Badge tone={m.origin === 'cv_document' ? 'info' : 'neutral'}>{originLabel(m.origin)}</Badge></div>
       {m.matched_on?.length ? <div className="mt-2 flex flex-wrap gap-1.5">{m.matched_on.map(x => <Badge key={x}>{x}</Badge>)}</div> : null}
       {e?.quote ? (
         <blockquote className="mt-3 rounded-ctl border-l-[3px] border-primary bg-primary-soft/50 px-3 py-2.5 text-[13px]"><Quote size={14} className="mb-1 text-primary" />{e.quote}<div className="mt-1.5 text-[11px] text-ink-muted">{m.doc_id}{e.line ? ` · line ${e.line}` : ''}</div></blockquote>
@@ -247,7 +419,7 @@ function TeamTab({ a }: { a: Analysis }) {
             <div className="flex items-center gap-3"><Avatar name={m.name} size={44} /><div className="min-w-0"><div className="truncate font-semibold">{m.name}</div><div className="truncate text-[13px] text-ink-muted">{personRole(m.title)}</div></div>
               <Badge tone="info" className="ml-auto capitalize">{m.seniority}{m.years != null ? ` · ${m.years}y` : ''}</Badge></div>
             <div className="mt-4 text-[12px] font-medium uppercase tracking-wide text-ink-muted">Fills</div>
-            <ul className="mt-1.5 space-y-1">{m.assigned_to.map(x => <li key={x} className="flex gap-2 text-[13px]"><CheckCircle2 size={15} className="mt-0.5 shrink-0 text-primary" />{x}</li>)}</ul>
+            <ul className="mt-1.5 space-y-1">{m.assigned_to.map(x => <li key={x} className="flex gap-2 text-[13px]"><CheckCircle2 size={15} className="mt-0.5 shrink-0 text-brand" />{x}</li>)}</ul>
             {m.certifications.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5">{m.certifications.slice(0, 4).map(c => <Badge key={c} tone="neutral">{c}</Badge>)}</div>}
             {m.company_projects.length > 0 && <div className="mt-4 border-t border-line pt-3"><div className="text-[12px] font-medium uppercase tracking-wide text-ink-muted">Company projects</div>
               <ul className="mt-1.5 space-y-1 text-[13px]">{m.company_projects.slice(0, 3).map(p => <li key={p.doc_id} className="truncate">{p.matches_tender && <Badge tone="info" className="mr-1.5">match</Badge>}{p.title}</li>)}</ul></div>}
@@ -376,13 +548,13 @@ function ProspectTab({ t, studio }: { t: Tender; studio: Studio }) {
           <Card className="p-5">
             <CardHeader icon={Building2} title={bp.name || input.tender?.issuer || t.client} action={<Badge tone={badge.tone}>{badge.label}</Badge>} />
             {missing && <p className="mb-4 flex gap-2 rounded-ctl bg-canvas px-3 py-2.5 text-[13px] text-ink-muted"><Info size={16} className="mt-0.5 shrink-0" />{missing.why}</p>}
-            {researched && bp.enrichment_status === 'none' && <p className="mb-4 flex gap-2 rounded-ctl bg-warn-soft px-3 py-2.5 text-[13px] text-warn"><AlertTriangle size={16} className="mt-0.5 shrink-0" />The research ran but found no checked fact about this buyer.</p>}
+            {researched && bp.enrichment_status === 'none' && <p className="mb-4 flex gap-2 rounded-ctl bg-warn-soft px-3 py-2.5 text-[13px] text-warn-ink"><AlertTriangle size={16} className="mt-0.5 shrink-0" />The research ran but found no checked fact about this buyer.</p>}
             {(fields.length > 0 || site || researched) && (
               <dl className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
-                {fields.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-[12px] text-ink-muted">{label}</dt><dd className={cx('mt-1', value ? 'font-medium' : 'text-ink-faint')}>{value || 'Not found'}</dd></div>)}
+                {fields.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-[12px] text-ink-muted">{label}</dt><dd className={cx('mt-1', value ? 'font-medium' : 'text-ink-muted')}>{value || 'Not found'}</dd></div>)}
                 {(site || researched) && <div className="min-w-0"><dt className="text-[12px] text-ink-muted">Website</dt><dd className="mt-1 truncate">{site
                   ? <a className="inline-flex items-center gap-1 font-medium text-primary" href={site} target="_blank" rel="noreferrer">{host(site)}<ExternalLink size={12} /></a>
-                  : <span className="text-ink-faint">Not found</span>}</dd></div>}
+                  : <span className="text-ink-muted">Not found</span>}</dd></div>}
               </dl>
             )}
             {bp.organization_description && <div className="mt-5"><div className="flex items-center gap-1 text-[12px] text-ink-muted">Summary
@@ -462,11 +634,11 @@ function MarketTab({ t, studio }: { t: Tender; studio: Studio }) {
           <CardHeader icon={Scale} title="Market study" hint="n8n's Competitor & Budget agent: it picks comparable awarded contracts (TED, DECP, TUNEPS); n8n computes every figure from them." action={<Badge tone={state.tone}>{state.label}</Badge>} />
           {state.why && <p className="mb-4 flex gap-2 rounded-ctl bg-canvas px-3 py-2.5 text-[13px] text-ink-muted"><Info size={16} className="mt-0.5 shrink-0" />{state.why}</p>}
           <dl className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
-            {fact('Declared value', c.declared_value || <span className="font-normal text-ink-faint">Not in the notice</span>, 'The value the notice declares: the buyer\'s own figure.')}
-            {fact('Budget estimate', b ? `${money(b.low, b.currency)} – ${money(b.high, b.currency)}` : <span className="font-normal text-ink-faint">None</span>,
+            {fact('Declared value', c.declared_value || <span className="font-normal text-ink-muted">Not in the notice</span>, 'The value the notice declares: the buyer\'s own figure.')}
+            {fact('Budget estimate', b ? `${money(b.low, b.currency)} – ${money(b.high, b.currency)}` : <span className="font-normal text-ink-muted">None</span>,
               'The 25th to 75th percentile of the comparable contracts\' amounts.')}
-            {fact('Median of comparables', b ? money(b.mid, b.currency) : <span className="font-normal text-ink-faint">None</span>)}
-            {fact('Median offers received', c.median_bids ?? <span className="font-normal text-ink-faint">Unknown</span>, 'Offers per comparable contract: how strong the competition is.')}
+            {fact('Median of comparables', b ? money(b.mid, b.currency) : <span className="font-normal text-ink-muted">None</span>)}
+            {fact('Median offers received', c.median_bids ?? <span className="font-normal text-ink-muted">Unknown</span>, 'Offers per comparable contract: how strong the competition is.')}
           </dl>
           {b ? <p className="mt-3 text-[13px] text-ink-muted">Confidence <Badge tone={b.confidence === 'medium' ? 'good' : 'warn'}>{b.confidence ?? 'unknown'}</Badge>{b.basis ? ` · ${b.basis}` : ''}</p>
             : <p className="mt-3 text-[13px] text-ink-muted">{budgetWhy}</p>}
@@ -485,7 +657,7 @@ function MarketTab({ t, studio }: { t: Tender; studio: Studio }) {
             <div className="overflow-x-auto"><table className="w-full text-sm">
               <thead><tr><th className="th">Company</th><th className="th">Wins</th><th className="th">Losses</th><th className="th">Average amount won</th><th className="th">Last win</th></tr></thead>
               <tbody>{competitors.map(x => <tr key={x.name}><td className="td font-medium">{x.name}</td><td className="td">{x.past_wins ?? '–'}</td>
-                <td className="td">{x.past_losses ?? <span className="text-ink-faint">unknown</span>}</td><td className="td">{money(x.avg_amount, b?.currency ?? comparables[0]?.currency) ?? <span className="text-ink-faint">no price</span>}</td>
+                <td className="td">{x.past_losses ?? <span className="text-ink-muted">unknown</span>}</td><td className="td">{money(x.avg_amount, b?.currency ?? comparables[0]?.currency) ?? <span className="text-ink-muted">no price</span>}</td>
                 <td className="td">{x.last_win ? fmtDate(x.last_win) : '–'}</td></tr>)}</tbody>
             </table></div>
           ) : <p className="px-5 pb-5 text-sm text-ink-muted">{status === 'OK' ? 'The comparable contracts name no winner.' : 'None: no comparable contract.'}</p>}
@@ -500,7 +672,7 @@ function MarketTab({ t, studio }: { t: Tender; studio: Studio }) {
                 const href = comparableUrl(x)
                 return <tr key={x.id}><td className="td whitespace-nowrap">{x.date ? fmtDate(x.date) : '–'}</td>
                   <td className="td"><div className="font-medium">{x.title || x.id}</div>{x.buyer && <div className="text-[12px] text-ink-muted">{x.buyer}</div>}</td>
-                  <td className="td whitespace-nowrap">{money(x.amount, x.currency) ?? <span className="text-ink-faint">not given</span>}{x.framework && <div className="text-[12px] text-ink-muted">ceiling (framework)</div>}</td>
+                  <td className="td whitespace-nowrap">{money(x.amount, x.currency) ?? <span className="text-ink-muted">not given</span>}{x.framework && <div className="text-[12px] text-ink-muted">ceiling (framework)</div>}</td>
                   <td className="td">{x.winners?.length ? x.winners.join(', ') : '–'}</td><td className="td">{x.bids ?? '–'}</td>
                   <td className="td whitespace-nowrap">{href ? <a className="inline-flex items-center gap-1 text-primary" href={href} target="_blank" rel="noreferrer">{x.source}<ExternalLink size={12} /></a> : <span title={x.id}>{x.source || '–'}</span>}</td></tr>
               })}</tbody>
@@ -678,6 +850,10 @@ function DeckForm({ t, input, enabled, failed, onCancel, onStarted }: {
     return () => { live = false }
   }, [])
   const [confirming, setConfirming] = useState(false)
+  // A recorded No-bid always asks first; a recorded Bid never does (the person has weighed it); with no decision, the
+  // studio's recommendation decides, as before.
+  const decided = t.decision?.decision
+  const askFirst = decided === 'no_bid' || (!decided && s?.recommendation !== 'bid')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const closeConfirm = useCallback(() => setConfirming(false), [])
@@ -712,14 +888,16 @@ function DeckForm({ t, input, enabled, failed, onCancel, onStarted }: {
       <div className="space-y-4 rounded-ctl border border-line p-4">
         <div>
           <div className="flex flex-wrap items-center gap-2 text-sm"><span className="font-semibold">Bid recommendation</span>
-            {verdict ? <Badge tone={verdict.tone}>{verdict.label}</Badge> : <Badge>None</Badge>}</div>
+            {verdict ? <Badge tone={verdict.tone}>{verdict.label}</Badge> : <Badge>None</Badge>}
+            <span className="ml-2 font-semibold">{tr('Your decision')}</span>
+            {decided ? <Badge tone={decided === 'bid' ? 'good' : 'neutral'}>{decided === 'bid' ? tr('Bid') : tr('No-bid')}</Badge> : <Badge>{tr('Not recorded')}</Badge>}</div>
           {s?.recommendation_reason && <p className="mt-1 text-[13px] text-ink-muted">{s.recommendation_reason}</p>}
         </div>
         <GateList title="Blocking: mandatory requirements without evidence" items={blocking} tone="bad" />
         <GateList title="Knowledge gaps" items={gaps} />
         <GateList title="Obligations of the notice not in the matrix (never checked)" items={obligations} />
-        {!blocking.length && !gaps.length && !obligations.length && <p className="flex items-center gap-2 text-sm text-primary"><CheckCircle2 size={18} />No blocking gap, knowledge gap or unchecked obligation.</p>}
-        {demo.length > 0 && <p className="flex gap-2 rounded-ctl bg-warn-soft px-3 py-2 text-[13px] text-warn"><AlertTriangle size={16} className="mt-0.5 shrink-0" />
+        {!blocking.length && !gaps.length && !obligations.length && <p className="flex items-center gap-2 text-sm text-brand-deep"><CheckCircle2 size={18} />No blocking gap, knowledge gap or unchecked obligation.</p>}
+        {demo.length > 0 && <p className="flex gap-2 rounded-ctl bg-warn-soft px-3 py-2 text-[13px] text-warn-ink"><AlertTriangle size={16} className="mt-0.5 shrink-0" />
           <span>Rows proved only by fictional demo records: {demo.join(', ')}.{adapter ? '' : ' The studio\'s copy came without the n8n adapter: the deck may present them as references.'}</span></p>}
         {adapter && <p className="flex gap-2 text-[13px] text-ink-muted"><Info size={16} className="mt-0.5 shrink-0" />
           {dropped.length ? `Removed by n8n from the studio's copy (demo records, weak proofs): ${dropped.join(', ')}.` : 'n8n removed nothing from the studio\'s copy.'}</p>}
@@ -753,7 +931,7 @@ function DeckForm({ t, input, enabled, failed, onCancel, onStarted }: {
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <button className="btn-primary" disabled={busy || !enabled} onClick={() => s?.recommendation === 'bid' ? start() : setConfirming(true)}>
+        <button className="btn-primary" disabled={busy || !enabled} onClick={() => askFirst ? setConfirming(true) : start()}>
           {busy ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}{busy ? 'Starting…' : 'Generate deck'}</button>
         {onCancel && <button className="btn-secondary" disabled={busy} onClick={onCancel}>Cancel</button>}
         <span className="text-[12px] text-ink-muted">{enabled
@@ -762,10 +940,12 @@ function DeckForm({ t, input, enabled, failed, onCancel, onStarted }: {
       </div>
       {error && <ErrorNote message={error} />}
 
-      <ConfirmDialog open={confirming} onConfirm={start} onCancel={closeConfirm} title="Generate the deck anyway?" confirmLabel="Generate anyway"
-        text={<>{verdict
-          ? <>The recommendation is <b className="font-medium text-ink">{verdict.label}</b>{s?.recommendation_reason ? `: ${s.recommendation_reason}` : ''}.</>
-          : 'The studio\'s copy of this tender has no bid recommendation.'} Check the points above before you spend a deck run on it.</>} />
+      <ConfirmDialog open={confirming} onConfirm={start} onCancel={closeConfirm} tone="primary" title="Generate the deck anyway?" confirmLabel="Generate anyway"
+        text={decided === 'no_bid'
+          ? <>{tr('You recorded No-bid for this tender')}{t.decision?.reason ? `: ${t.decision.reason}` : ''}. {tr('Generate a deck anyway, or change the decision on the Overview first.')}</>
+          : <>{verdict
+            ? <>The recommendation is <b className="font-medium text-ink">{verdict.label}</b>{s?.recommendation_reason ? `: ${s.recommendation_reason}` : ''}.</>
+            : 'The studio\'s copy of this tender has no bid recommendation.'} Check the points above before you spend a deck run on it.</>} />
     </div>
   )
 }
@@ -805,7 +985,7 @@ function RunProgress({ rec, stale }: { rec: Run; stale: boolean }) {
         })}
       </ol>
       <p className="text-[13px] text-ink-muted">{rec.waitingRateLimit ? 'Waiting for the AI provider\'s rate limit…' : 'The agents are working; the AI provider\'s free tier can slow them down.'}</p>
-      {stale && <p className="text-[13px] text-warn">Status not refreshed: the proposal studio does not answer. Asking again…</p>}
+      {stale && <p className="text-[13px] text-warn-ink">Status not refreshed: the proposal studio does not answer. Asking again…</p>}
     </div>
   )
 }
@@ -815,7 +995,7 @@ function DeckReady({ rec, url, onNew }: { rec: Run; url: string | null; onNew: (
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <CheckCircle2 size={20} className="shrink-0 text-olive" />
+        <CheckCircle2 size={20} className="shrink-0 text-brand" />
         <div className="min-w-0"><div className="font-semibold">Deck ready</div><div className="truncate text-[12px] text-ink-muted">{rec.params?.deckName || rec.deckId} · {fmtDate(rec.createdAt)}</div></div>
         <div className="ml-auto flex gap-2">
           <button className="btn-secondary" onClick={onNew}><Plus size={16} />New deck</button>

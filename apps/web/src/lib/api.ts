@@ -1,7 +1,9 @@
-import type { Analysis, Doc, RecordItem } from './data'
+import { t } from './i18n'
+import type { Analysis, Decision, Doc, RecordItem } from './data'
 
-const API_ERROR = 'The RAG service could not complete this request.'
-const UNREACHABLE = 'The RAG service is not reachable. Start it (start.bat or ./start.sh), then retry.'
+// Functions, not constants: the message is written in the interface language of the moment it is shown.
+const apiError = () => t('The RAG service could not complete this request.')
+const unreachable = () => t('The RAG service is not reachable. Start it (start.bat or ./start.sh), then retry.')
 
 /** An HTTP error from the RAG service; `status` lets callers treat e.g. 404 as "already gone". */
 export class ApiError extends Error {
@@ -13,7 +15,7 @@ export class ApiError extends Error {
 /** Where a page's data stands while it comes from the RAG service. */
 export type LoadState = 'loading' | 'ready' | 'error'
 
-export const errorText = (err: unknown, fallback = API_ERROR) => err instanceof Error ? err.message : fallback
+export const errorText = (err: unknown, fallback = apiError()) => err instanceof Error ? err.message : fallback
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response
@@ -24,10 +26,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     })
   } catch {
     // fetch only rejects when no answer arrives at all (service stopped, network down).
-    throw new ApiError(UNREACHABLE, 0)
+    throw new ApiError(unreachable(), 0)
   }
   if (!response.ok) {
-    let detail = API_ERROR
+    let detail = apiError()
     const text = await response.text().catch(() => '')
     try {
       const body = JSON.parse(text) as { detail?: unknown }
@@ -36,7 +38,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       // Keep the user-facing error stable when the server returns non-JSON.
       // The development proxy answers an empty 5xx when the RAG service is stopped.
-      if (response.status >= 500 && !text.trim()) throw new ApiError(UNREACHABLE, response.status)
+      if (response.status >= 500 && !text.trim()) throw new ApiError(unreachable(), response.status)
     }
     throw new ApiError(`${detail} (${response.status})`, response.status)
   }
@@ -139,6 +141,7 @@ export interface StoredTender {
   data_mode?: 'company' | 'demo'
   requirements?: TenderInput['requirements']
   rag_analysis?: Analysis
+  decision?: Decision
 }
 
 export async function tenders(): Promise<StoredTender[]> {
@@ -164,6 +167,18 @@ export async function deleteTender(id: string): Promise<void> {
   } catch (err) {
     if (!(err instanceof ApiError && err.status === 404)) throw err
   }
+}
+
+/** Records the bid decision of a tender (a no-bid needs its reason) and returns the stored tender. */
+export async function recordDecision(id: string, decision: Decision): Promise<StoredTender> {
+  forget('/api/tenders')
+  return request<StoredTender>(`/api/tenders/${encodeURIComponent(id)}/decision`, { method: 'PUT', body: JSON.stringify(decision) })
+}
+
+/** Removes the bid decision: the tender is back to In review. Returns the stored tender. */
+export async function reopenTender(id: string): Promise<StoredTender> {
+  forget('/api/tenders')
+  return request<StoredTender>(`/api/tenders/${encodeURIComponent(id)}/decision`, { method: 'DELETE' })
 }
 
 /** Deletes every stored tender; returns how many the RAG service removed. */

@@ -221,11 +221,14 @@ function prepare() {
   fs.writeFileSync(STATE_FILE, JSON.stringify({ fingerprint, at: new Date().toISOString(), settings: s }, null, 1));
 }
 
-// the deck agents' LLM, as shell exports for the entrypoint (single-quoted; no output when it fails)
+// the deck agents' LLM, as shell exports for the entrypoint (single-quoted; no output when it fails).
+// The base URL is AGENTS_LLM_BASE_URL, not GROQ_BASE_URL: the Groq SDK inside n8n (Main's "Model - Groq" node) reads
+// GROQ_BASE_URL as its own base (https://api.groq.com) and adds /openai/v1 itself, so .../openai/v1 there gives
+// "POST /openai/v1/openai/v1/chat/completions" (404).
 function envExports() {
   const cfg = llm({ which: 'deck' });
   const q = v => `'${String(v).replace(/'/g, `'\\''`)}'`;
-  const vars = { GROQ_BASE_URL: cfg.agentsBaseUrl, GROQ_API_KEY: cfg.agentsKey, GROQ_MODEL: cfg.model };
+  const vars = { AGENTS_LLM_BASE_URL: cfg.agentsBaseUrl, GROQ_API_KEY: cfg.agentsKey, GROQ_MODEL: cfg.model };
   process.stdout.write(Object.entries(vars).map(([k, v]) => `export ${k}=${q(v)}`).join('\n') + '\n');
 }
 

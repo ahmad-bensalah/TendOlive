@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Boxes, Briefcase, Building2, CheckCircle2, Layers, Plus, Search, UserRound, Wrench } from 'lucide-react'
-import { Avatar, Badge, Card, Empty, ErrorNote, Loading, Pending, SidePanel, Tabs } from '../components/ui'
+import { Avatar, Badge, Card, Empty, ErrorNote, Loading, Pending, SidePanel, tabPanel, Tabs } from '../components/ui'
 import { personName, personRole, type Doc, type RecordItem } from '../lib/data'
 import { documents, errorText, peek, records as fetchRecords, saveRecord, type LoadState } from '../lib/api'
 
@@ -51,8 +51,8 @@ export default function Knowledge() {
 
       <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
         {KINDS.map(({ id, label, icon: Icon }) => (
-          <button key={id} onClick={() => setKind(id)} className={`card flex items-center gap-3 p-4 text-left transition-colors ${kind === id ? '!border-primary ring-2 ring-primary/15' : 'hover:border-primary/40'}`}>
-            <span className={`grid h-10 w-10 place-items-center rounded-[10px] ${kind === id ? 'bg-primary text-white' : 'bg-primary-soft text-primary'}`}><Icon size={19} /></span>
+          <button key={id} onClick={() => setKind(id)} aria-pressed={kind === id} className={`card flex items-center gap-3 p-4 text-left transition-colors ${kind === id ? '!border-primary ring-2 ring-primary/15' : 'hover:border-primary/40'}`}>
+            <span className={`grid h-10 w-10 place-items-center rounded-[10px] ${kind === id ? 'bg-primary-fill text-white' : 'bg-primary-soft text-primary'}`}><Icon size={19} /></span>
             <span><span className="block text-[22px] font-semibold leading-none">{count(id)}</span><span className="text-[13px] text-ink-muted">{label}</span></span>
           </button>
         ))}
@@ -60,11 +60,11 @@ export default function Knowledge() {
 
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-2">
-          <Tabs<Kind> value={kind} onChange={setKind} tabs={KINDS.map(k => ({ id: k.id, label: k.label }))} />
+          <Tabs<Kind> id="knowledge" label="Knowledge kinds" value={kind} onChange={setKind} tabs={KINDS.map(k => ({ id: k.id, label: k.label }))} />
           <label className="relative my-2 w-full sm:w-72"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint" />
             <input className="input pl-9" placeholder="Search name, skill, technology" value={q} onChange={e => setQ(e.target.value)} aria-label="Search knowledge" /></label>
         </div>
-        <div className="p-4">
+        <div {...tabPanel('knowledge', kind)} className="p-4 focus:outline-none">
           {state === 'loading' ? <Loading text="Loading the knowledge base…" /> :
             state === 'error' ? <ErrorNote message={`Could not load the knowledge base from the RAG service: ${loadError}`} onRetry={() => load()} /> :
             list.length === 0 ? (q ? <Empty icon={Boxes} title="Nothing found" text="Change the search." />
@@ -85,7 +85,7 @@ export default function Knowledge() {
           setLiveRecords(await fetchRecords())
         }} onError={setError} />
       </SidePanel>
-      {error && <p className="rounded-ctl bg-bad-soft px-3 py-2 text-sm text-bad">{error}</p>}
+      {error && <p className="rounded-ctl bg-bad-soft px-3 py-2 text-sm text-bad-ink">{error}</p>}
     </div>
   )
 }
@@ -123,8 +123,8 @@ function RecordGrid({ kind, list, people, onOpen }: { kind: Kind; list: RecordIt
             {r.status === 'draft' && <Badge tone="outline">Draft</Badge>}
           </div>
           {kind === 'past_project' && <div className="mt-3 flex flex-wrap gap-1.5">{r.delivery_status && <Badge tone={r.delivery_status === 'completed' ? 'info' : 'outline'} className="capitalize">{r.delivery_status}</Badge>}{r.sector && <Badge className="capitalize">{r.sector}</Badge>}</div>}
-          {kind !== 'client_portfolio' && r.technologies?.length ? <div className="mt-3 flex flex-wrap gap-1.5">{r.technologies.slice(0, 5).map(x => <span key={x} className="rounded-md bg-canvas px-2 py-0.5 text-[12px] text-ink-muted">{x}</span>)}{r.technologies.length > 5 && <span className="text-[12px] text-ink-faint">+{r.technologies.length - 5}</span>}</div> : null}
-          {kind === 'past_project' && r.team_cv_ids?.length ? <div className="mt-auto flex -space-x-2 pt-3">{r.team_cv_ids.map(id => { const p = personById(id); return p ? <span key={id} title={personName(p.title)} className="rounded-full ring-2 ring-white"><Avatar name={personName(p.title)} size={28} /></span> : null })}</div> : null}
+          {kind !== 'client_portfolio' && r.technologies?.length ? <div className="mt-3 flex flex-wrap gap-1.5">{r.technologies.slice(0, 5).map(x => <span key={x} className="rounded-md bg-canvas px-2 py-0.5 text-[12px] text-ink-muted">{x}</span>)}{r.technologies.length > 5 && <span className="text-[12px] text-ink-muted">+{r.technologies.length - 5}</span>}</div> : null}
+          {kind === 'past_project' && r.team_cv_ids?.length ? <div className="mt-auto flex -space-x-2 pt-3">{r.team_cv_ids.map(id => { const p = personById(id); return p ? <span key={id} title={personName(p.title)} className="rounded-full ring-2 ring-surface"><Avatar name={personName(p.title)} size={28} /></span> : null })}</div> : null}
         </button>
       ))}
     </div>
@@ -144,7 +144,7 @@ function PersonDetail({ d }: { d: Doc }) {
       <Section title="Certifications">{p.certifications?.length ? <div className="flex flex-wrap gap-1.5">{p.certifications.map(c => <Badge key={c} tone="neutral">{c}</Badge>)}</div> : <span className="text-sm text-ink-muted">None listed</span>}</Section>
       <Section title="Skills"><div className="flex flex-wrap gap-1.5">{(p.skills ?? []).map(s => <span key={s} className="rounded-md bg-canvas px-2 py-0.5 text-[12px]">{s}</span>)}</div></Section>
       <Section title="Company projects">{d.projects?.length ? <ul className="space-y-1.5">{d.projects.map(x => <li key={x.doc_id} className="flex gap-2 text-sm"><CheckCircle2 size={16} className="mt-0.5 shrink-0 text-primary" />{x.title}</li>)}</ul> : <span className="text-sm text-ink-muted">None recorded</span>}</Section>
-      <p className="text-[12px] text-ink-faint">Source: {d.doc_id} (read-only CV)</p>
+      <p className="text-[12px] text-ink-muted">Source: {d.doc_id} (read-only CV)</p>
     </>
   )
 }
@@ -163,7 +163,7 @@ function RecordDetail({ r, people, records }: { r: RecordItem; people: Doc[]; re
       {r.technologies?.length ? <Section title="Technologies"><div className="flex flex-wrap gap-1.5">{r.technologies.map(x => <span key={x} className="rounded-md bg-canvas px-2 py-0.5 text-[12px]">{x}</span>)}</div></Section> : null}
       {r.team_cv_ids?.length ? <Section title="Assigned engineers"><div className="space-y-2">{r.team_cv_ids.map(id => { const p = personById(id); return p && <div key={id} className="flex items-center gap-2.5"><Avatar name={personName(p.title)} size={30} /><div><div className="text-sm font-medium">{personName(p.title)}</div><div className="text-[12px] text-ink-muted">{personRole(p.title)}</div></div></div> })}</div></Section> : null}
       {linked.length ? <Section title="Projects for this client"><ul className="space-y-1">{linked.map(x => <li key={x.id} className="text-sm">{x.title}</li>)}</ul></Section> : null}
-      {r.source && <p className="break-words text-[12px] text-ink-faint">Source: {r.source}</p>}
+      {r.source && <p className="break-words text-[12px] text-ink-muted">Source: {r.source}</p>}
       <p className="rounded-ctl bg-primary-soft px-3 py-2 text-[12px] text-primary">Company declaration — not a document quote.</p>
     </>
   )

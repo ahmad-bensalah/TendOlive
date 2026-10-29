@@ -33,14 +33,42 @@ def _write(items: dict[str, dict]) -> None:
 
 
 def save(tender: dict) -> dict:
+    """Store a tender and its latest analysis. A bid decision recorded earlier is kept: n8n sends a tender again on
+    every run, and that must not undo the person's call."""
     tender_id = tender.get("tender_id")
     if not tender_id:
         return tender
     with _lock:
         items = _read()
+        decision = (items.get(tender_id) or {}).get("decision")
+        if decision and "decision" not in tender:
+            tender = {**tender, "decision": decision}
         items[tender_id] = tender
         _write(items)
     return tender
+
+
+def set_decision(tender_id: str, decision: dict) -> dict | None:
+    """Record the bid decision of a tender, replacing any earlier one. Returns the tender, or None when no tender
+    has this ID."""
+    with _lock:
+        items = _read()
+        if tender_id not in items:
+            return None
+        items[tender_id] = {**items[tender_id], "decision": decision}
+        _write(items)
+        return items[tender_id]
+
+
+def clear_decision(tender_id: str) -> dict | None:
+    """Reopen a tender: remove its bid decision. Returns the tender, or None when no tender has this ID."""
+    with _lock:
+        items = _read()
+        if tender_id not in items:
+            return None
+        items[tender_id].pop("decision", None)
+        _write(items)
+        return items[tender_id]
 
 
 def list_all() -> list[dict]:

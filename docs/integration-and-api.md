@@ -35,6 +35,8 @@ Key columns: **studio key** = header `X-API-Key: <STUDIO_API_KEY>`; **webhook ke
 | web | `GET /health` (RAG) | none | - | `{status, version, model, reranker, index_ready}` |
 | web | `GET /api/tenders`, `GET /api/tenders/{id}` (RAG) | none | - | stored tenders with their latest analysis |
 | web | `DELETE /api/tenders`, `DELETE /api/tenders/{id}` (RAG) | none | - | `{deleted: count}` / `{deleted: id}`, 404 unknown |
+| web | `PUT /api/tenders/{id}/decision` (RAG) | none | `{decision: "bid" \| "no_bid", reason?}`; a no-bid needs a reason of 3–300 characters | the stored tender with its `decision`; 422 invalid, 404 unknown. Kept when n8n stores the tender again |
+| web | `DELETE /api/tenders/{id}/decision` (RAG) | none | - | the stored tender, back to In review; 404 unknown |
 | web | `POST /retrieve/tender` (RAG) | none | tender record (section 4.1) | analysis (section 4.1) |
 | web | `GET /api/documents`, `GET/POST /api/records`, `PUT/DELETE /api/records/{id}` (RAG) | none | record form fields | records; 409 when other records link to it |
 | web | `GET /api/benchmark` (RAG) | none | - | `results.json` of the benchmark + parsed `test_results.txt` |

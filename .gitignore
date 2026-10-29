@@ -18,6 +18,12 @@ __pycache__/
 *.log
 .DS_Store
 
+# Local assistant and design-tool files
+.codex/
+.gemini/
+.impeccable/
+PRODUCT.md
+
 # Runtime data (Docker volumes in compose; these paths only fill when a part runs outside Docker)
 services/rag/chroma_db/
 services/rag/tenders.json

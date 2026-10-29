@@ -1,5 +1,10 @@
+import { locale, plural, t } from './i18n'
+
 export type Status = 'covered' | 'partial' | 'missing'
-export type TenderStatus = 'new' | 'review' | 'proposal' | 'nobid' | 'filtered'
+/** In review until the bid manager records a decision; Proposal ready once the studio finished the deck of a Bid tender. */
+export type TenderStatus = 'review' | 'bid' | 'proposal' | 'nobid' | 'filtered'
+/** The bid manager's call, as the RAG service stores it. A no-bid carries its reason. */
+export interface Decision { decision: 'bid' | 'no_bid'; reason: string | null }
 
 export interface Evidence { kind: string; quote: string | null; line: number | null; statement?: string }
 export interface Match {
@@ -31,6 +36,7 @@ export interface Tender {
   id: string; title: string; client: string; sector: string; country: string; source: string; source_url: string
   published: string; deadline: string; budget: string; relevance: number; status: TenderStatus; summary: string
   data_mode?: 'company' | 'demo'
+  decision?: Decision
 }
 
 function live<T>(key: string): T | undefined {
@@ -66,7 +72,7 @@ export const MANUAL_SOURCE = 'Manual analysis'
 type StoredTenderItem = {
   tender_id: string; title?: string; client?: string; sector?: string; country?: string
   source?: string; source_url?: string; published?: string; deadline?: string
-  estimated_budget?: string; data_mode?: 'company' | 'demo'; rag_analysis?: Analysis
+  estimated_budget?: string; data_mode?: 'company' | 'demo'; rag_analysis?: Analysis; decision?: Decision
 }
 
 export function storedTenderToTender(item: StoredTenderItem): Tender {
@@ -76,7 +82,8 @@ export function storedTenderToTender(item: StoredTenderItem): Tender {
     sector: item.sector || 'Unknown', country: item.country || '', source: item.source || 'n8n',
     source_url: item.source_url || '', published: item.published || '', deadline: item.deadline || '',
     budget: item.estimated_budget || 'Not specified', relevance: analysis?.fit_score.overall ?? 0,
-    status: 'review', data_mode: item.data_mode,
+    status: item.decision?.decision === 'bid' ? 'bid' : item.decision?.decision === 'no_bid' ? 'nobid' : 'review',
+    decision: item.decision, data_mode: item.data_mode,
     summary: item.source === MANUAL_SOURCE ? 'Manual analysis by the RAG service.' : 'Tender received from n8n and analysed by the RAG service.',
   }
 }
@@ -174,20 +181,29 @@ export const daysLeft = (iso: string): number | null => {
   const date = parseDate(iso)
   return date ? dayNumber(date) - dayNumber(TODAY) : null
 }
-export const fmtDate = (iso: string) => parseDate(iso)?.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) ?? 'Not specified'
+export const fmtDate = (iso: string) => parseDate(iso)?.toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' }) ?? t('Not specified')
 /** "12 days left", "Today", "Closed" or "No deadline". */
-export const deadlineLabel = (d: number | null) => d == null ? 'No deadline' : d < 0 ? 'Closed' : d === 0 ? 'Today' : `${d} day${d === 1 ? '' : 's'} left`
+export const deadlineLabel = (d: number | null) => d == null ? t('No deadline') : d < 0 ? t('Closed') : d === 0 ? t('Today')
+  : plural(d, '{n} day left', '{n} days left')
 export const personName = (title: string) => title.split(' - ')[0]
 export const personRole = (title: string) => title.split(' - ').slice(1).join(' - ')
 export const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase()
 
-export const STATUS_LABEL: Record<TenderStatus, string> = {
-  new: 'New', review: 'In review', proposal: 'Proposal ready', nobid: 'No-bid', filtered: 'Filtered out',
+const STATUS_LABEL: Record<TenderStatus, string> = {
+  review: 'In review', bid: 'Bid', proposal: 'Proposal ready', nobid: 'No-bid', filtered: 'Filtered out',
 }
+export const statusLabel = (s: TenderStatus) => t(STATUS_LABEL[s] ?? STATUS_LABEL.review)
+/** The status once the proposal studio's deck is known: a Bid tender whose deck is done is Proposal ready. */
+export const withDeck = (status: TenderStatus, deckStatus?: string | null): TenderStatus =>
+  status === 'bid' && deckStatus === 'done' ? 'proposal' : status
+/** Tenders still in play: not decided against, not filtered out. */
+export const isOpen = (status: TenderStatus) => status === 'review' || status === 'bid' || status === 'proposal'
 
-export const ORIGIN_LABEL: Record<string, string> = {
+const ORIGIN_LABEL: Record<string, string> = {
   cv_document: 'CV evidence', user_entered: 'Company record', demo: 'Demo sample',
 }
+/** The basis of a claim; an unknown origin is shown as it is. */
+export const originLabel = (origin: string) => ORIGIN_LABEL[origin] ? t(ORIGIN_LABEL[origin]) : origin
 
 // Draft proposal content in Person 5's schema, derived from the RAG result.
 // The real Proposal Strategy service (Person 5) will replace this.

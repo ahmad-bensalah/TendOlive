@@ -159,12 +159,12 @@ export default function Templates() {
         {notice && <p ref={noticeRef} tabIndex={-1} role="status" className="flex items-center gap-2 text-sm text-ink-muted">
           <CheckCircle2 size={16} className="shrink-0 text-primary" />{notice}</p>}
         {state === 'ready' && items.length > 0 && !lib?.default && (
-          <p className="flex gap-2 rounded-ctl bg-warn-soft px-3 py-2 text-sm text-warn"><AlertTriangle size={16} className="mt-0.5 shrink-0" />
+          <p className="flex gap-2 rounded-ctl bg-warn-soft px-3 py-2 text-sm text-warn-ink"><AlertTriangle size={16} className="mt-0.5 shrink-0" />
             <span><b className="font-semibold">No default template.</b> Decks started without a template choice, n8n's automatic deck included,
               use the tender's colours. Choose one with Set as default.</span></p>
         )}
         {lib && lib.errors.length > 0 && (
-          <div className="rounded-ctl bg-warn-soft px-3 py-2 text-sm text-warn">
+          <div className="rounded-ctl bg-warn-soft px-3 py-2 text-sm text-warn-ink">
             <p className="flex items-center gap-2 font-medium"><AlertTriangle size={16} className="shrink-0" />The studio could not import these files of its templates/inbox/ folder:</p>
             <ul className="mt-1 space-y-0.5 pl-6 text-[13px]">{lib.errors.map(e => <li key={e.file} className="break-words"><b className="font-medium">{e.file}</b>: {e.message}</li>)}</ul>
           </div>
@@ -273,7 +273,7 @@ function Warnings({ items, className }: { items?: string[]; className?: string }
   if (!items?.length) return null
   return (
     <ul className={cx('space-y-1.5', className)}>
-      {items.map((w, i) => <li key={i} className="flex gap-2 rounded-ctl bg-warn-soft px-3 py-2 text-[12px] text-warn"><AlertTriangle size={14} className="mt-0.5 shrink-0" />{w}</li>)}
+      {items.map((w, i) => <li key={i} className="flex gap-2 rounded-ctl bg-warn-soft px-3 py-2 text-[12px] text-warn-ink"><AlertTriangle size={14} className="mt-0.5 shrink-0" />{w}</li>)}
     </ul>
   )
 }
@@ -315,7 +315,7 @@ function Previews({ t, rendering }: { t: Template; rendering: boolean }) {
     <div className="relative">
       <Swatch t={t} className="aspect-video rounded-[8px] border border-line" />
       <div className="absolute inset-0 grid place-items-center p-4">
-        <span className="inline-flex items-center gap-2 rounded-ctl bg-white/90 px-3 py-1.5 text-center text-[12px] text-ink-muted shadow-card">
+        <span className="inline-flex items-center gap-2 rounded-ctl bg-surface/90 px-3 py-1.5 text-center text-[12px] text-ink-muted shadow-card">
           {rendering ? <><Loader2 size={13} className="shrink-0 animate-spin text-primary" />Preview being rendered…</>
             : 'No preview yet (the studio renders it after an import, with Playwright).'}</span>
       </div>
@@ -340,7 +340,7 @@ function Thumb({ t, role, label, className }: { t: Template; role: PreviewRole; 
           <img src={tries ? `${src}&r=${tries}` : src} alt={`${label} slide of ${t.name}`} className="h-full w-full object-cover"
             onError={() => window.setTimeout(() => setTries(n => n + 1), 1500)} /></a>
         : <Swatch t={t} className="h-full" />}
-      <figcaption className="pointer-events-none absolute bottom-1 left-1 rounded bg-ink/60 px-1.5 text-[10px] font-medium text-white">{label}</figcaption>
+      <figcaption className="pointer-events-none absolute bottom-1 left-1 rounded bg-black/60 px-1.5 text-[10px] font-medium text-white">{label}</figcaption>
     </figure>
   )
 }

@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import ReactDOM from 'react-dom/client'
 import { HashRouter, Route, Routes } from 'react-router-dom'
 import './index.css'
@@ -10,10 +10,18 @@ import Knowledge from './pages/Knowledge'
 import { Proposals, Quality, Settings } from './pages/Other'
 import DeckView from './pages/DeckView'
 import Templates from './pages/Templates'
+import { lang, LANG_CHANGED } from './lib/i18n'
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <HashRouter>
+/** The app, drawn again from scratch in the new language when the language changes (the address is kept). */
+function App() {
+  const [current, setCurrent] = useState(lang)
+  useEffect(() => {
+    const changed = () => setCurrent(lang())
+    window.addEventListener(LANG_CHANGED, changed)
+    return () => window.removeEventListener(LANG_CHANGED, changed)
+  }, [])
+  return (
+    <HashRouter key={current}>
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<Dashboard />} />
@@ -28,5 +36,11 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         </Route>
       </Routes>
     </HashRouter>
+  )
+}
+
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    <App />
   </React.StrictMode>,
 )

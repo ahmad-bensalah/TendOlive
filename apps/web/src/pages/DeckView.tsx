@@ -124,7 +124,7 @@ function Deck({ deckId }: { deckId: string }) {
         : refining ? <RefiningNote job={refining} />
         // The editor needs about 1100 px for its toolbar (Save and Export sit at its right end, and it does not scroll):
         // narrower, the frame keeps that width and this box scrolls sideways.
-        : <div className="min-h-0 flex-1 overflow-x-auto overflow-y-hidden rounded-[14px] border border-line bg-white">
+        : <div className="min-h-0 flex-1 overflow-x-auto overflow-y-hidden rounded-[14px] border border-line bg-surface">
             <iframe key={frame} title="Proposal deck editor" src={url} className="block h-full w-full min-w-[1100px]" />
           </div>}
     </div>
@@ -192,9 +192,9 @@ function RefinePanel({ slides, refining, outcome, onRefine }: {
         <ul id="refine-help" className="space-y-1 text-[12px] text-ink-muted">
           <li className="flex gap-1.5"><Info size={14} className="mt-0.5 shrink-0" />
             The editor closes while the agents work (often 30 to 90 s, through n8n at {N8N}) and reopens with the new slide.</li>
-          <li className="flex gap-1.5 text-warn"><AlertTriangle size={14} className="mt-0.5 shrink-0" />
+          <li className="flex gap-1.5 text-warn-ink"><AlertTriangle size={14} className="mt-0.5 shrink-0" />
             Changes made in the editor in the last ~10 seconds may be lost: wait until the editor shows "Enregistré" first, and close other tabs open on this deck.</li>
-          <li className="flex gap-1.5 text-warn"><AlertTriangle size={14} className="mt-0.5 shrink-0" />
+          <li className="flex gap-1.5 text-warn-ink"><AlertTriangle size={14} className="mt-0.5 shrink-0" />
             The agents know the slides by their place in the generated deck: if slides were added, moved or deleted in the editor since, they may rewrite another slide.</li>
           <li className="flex gap-1.5"><Info size={14} className="mt-0.5 shrink-0" />
             The agents write the slide again from the tender data, with its facts checked: edits made by hand to this slide are replaced.</li>
@@ -202,7 +202,7 @@ function RefinePanel({ slides, refining, outcome, onRefine }: {
       </form>
       {outcome && 'error' in outcome && <ErrorNote className="mt-3" message={`${slideName(outcome.slide)} was not refined: ${outcome.error}`} />}
       {result && (
-        <div className={cx('mt-3 rounded-ctl px-3 py-2 text-[13px]', unchanged || retitled ? 'bg-warn-soft text-warn' : 'bg-olive-soft text-olive-deep')} role="status">
+        <div className={cx('mt-3 rounded-ctl px-3 py-2 text-[13px]', unchanged || retitled ? 'bg-warn-soft text-warn-ink' : 'bg-brand-soft text-brand-deep')} role="status">
           <p className="flex gap-2">{unchanged || retitled ? <AlertTriangle size={16} className="mt-0.5 shrink-0" /> : <CheckCircle2 size={16} className="mt-0.5 shrink-0" />}
             {unchanged ? `The agents kept ${slideName(result.slide)} unchanged.`
               : retitled ? `The agents saved a slide titled "${result.title}" in place of ${slideName(result.slide)}. They may have reworded the title, or written another slide here (if slides were added, moved or deleted since the deck was generated): open slide #${result.slide.index + 1} in the editor's slide list and check it.`

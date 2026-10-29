@@ -78,6 +78,27 @@ ${readLib(f)}
 // Configuration and HTTP transport shared by every Code node.
 const CONFIG = `
 function __transport(helpers) {
+  if (typeof fetch === 'function') {
+    return async (url, { method, headers, body, timeoutMs }) => {
+      const controller = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+      try {
+        const response = await fetch(url, {
+          method,
+          headers,
+          body,
+          signal: controller ? controller.signal : undefined
+        });
+        return {
+          status: response.status,
+          headers: Object.fromEntries(response.headers.entries()),
+          body: await response.text()
+        };
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    };
+  }
   if (helpers && typeof helpers.httpRequest === 'function') {
     return async (url, { method, headers, body, timeoutMs }) => {
       const res = await helpers.httpRequest({
@@ -97,7 +118,8 @@ const cfg = {
   mode: __env.LLM_MODE === 'real' ? 'real' : 'mock',
   projectDir: __projectDir,
   llm: {
-    apiKey: __env.GROQ_API_KEY, model: __env.GROQ_MODEL, baseUrl: __env.GROQ_BASE_URL || undefined, transport: __http,
+    // AGENTS_LLM_BASE_URL (set by n8n/init): GROQ_BASE_URL would also be read by n8n's own Groq SDK, which then doubles /openai/v1
+    apiKey: __env.GROQ_API_KEY, model: __env.GROQ_MODEL, baseUrl: __env.AGENTS_LLM_BASE_URL || __env.GROQ_BASE_URL || undefined, transport: __http,
     // Groq free tier allows 8 000 tokens/minute; a deck needs about 36 000, so waiting on 429 is normal
     maxRateLimitWaits: parseInt(__env.LLM_MAX_RATE_LIMIT_WAITS || '12', 10),
     models: { agent1: __env.MODEL_AGENT1 || undefined, agent4: __env.MODEL_AGENT4 || undefined, agent6: __env.MODEL_AGENT6 || undefined }

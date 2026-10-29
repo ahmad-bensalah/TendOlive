@@ -16,7 +16,7 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from .context import DataMode, for_mode, retrieval_scope
 from . import records
@@ -106,6 +106,43 @@ def clear_tenders():
     """Empty the tender inbox: every stored tender and its latest analysis.
     The knowledge base and the indexes are not touched."""
     return {"deleted": tenders.clear()}
+
+
+class DecisionIn(BaseModel):
+    """The bid manager's call on a tender. A no-bid needs its reason, so "why we passed" is kept."""
+    decision: Literal["bid", "no_bid"]
+    reason: str | None = Field(default=None, max_length=300)
+
+    @field_validator("reason")
+    @classmethod
+    def _strip(cls, value: str | None) -> str | None:
+        value = (value or "").strip()
+        return value or None
+
+    @model_validator(mode="after")
+    def _no_bid_has_a_reason(self):
+        if self.decision == "no_bid" and (self.reason is None or len(self.reason) < 3):
+            raise ValueError("A no-bid decision needs a reason of 3 to 300 characters")
+        return self
+
+
+# The decision routes come before the "{tender_id:path}" ones: a path parameter also matches ".../decision".
+@router.put("/api/tenders/{tender_id:path}/decision")
+def record_decision(tender_id: str, body: DecisionIn):
+    """Record Bid or No-bid for a tender, replacing an earlier decision. n8n sending the tender again keeps it."""
+    tender = tenders.set_decision(tender_id, body.model_dump())
+    if tender is None:
+        raise HTTPException(404, "Tender not found")
+    return tender
+
+
+@router.delete("/api/tenders/{tender_id:path}/decision")
+def reopen_tender(tender_id: str):
+    """Remove the bid decision: the tender is back to In review."""
+    tender = tenders.clear_decision(tender_id)
+    if tender is None:
+        raise HTTPException(404, "Tender not found")
+    return tender
 
 
 # ":path" keeps IDs that contain a slash (e.g. "BOAMP/26-101240") in one parameter.

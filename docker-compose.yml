@@ -121,7 +121,7 @@ services:
       LLM_MODE: real
       MAX_CORRECTION_ROUNDS: "0"
       LLM_MAX_RATE_LIMIT_WAITS: "6"
-      # GROQ_BASE_URL / GROQ_API_KEY / GROQ_MODEL: computed from LLM_PROVIDER by n8n/init/entrypoint.sh
+      # AGENTS_LLM_BASE_URL / GROQ_API_KEY / GROQ_MODEL: computed from LLM_PROVIDER by n8n/init/entrypoint.sh
       # n8n itself
       N8N_SECURE_COOKIE: "false"
       N8N_DIAGNOSTICS_ENABLED: "false"
