@@ -192,7 +192,7 @@ container. The warning is a Starlette deprecation notice from the test client.
 
 ## 7. Specification coverage
 
-Items are those of the CSTAM book ([docs/competition/CSTAM-BOOK.pdf](competition/CSTAM-BOOK.pdf)).
+Items are those of the CSTAM 3.0 challenge book (OliveSoft challenge).
 
 | Item | Status | Evidence |
 |---|---|---|

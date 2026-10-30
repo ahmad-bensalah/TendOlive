@@ -274,4 +274,3 @@ Full list: [evaluation report §8](docs/evaluation-report.md#8-known-limitations
 | [tests/README.md](tests/README.md) | Every test suite and its command |
 | [n8n/README.md](n8n/README.md), [services/rag/README.md](services/rag/README.md), [apps/web/README.md](apps/web/README.md) | Component guides |
 | [services/proposal-studio/README.md](services/proposal-studio/README.md) | The studio's own documentation (written for running it standalone) |
-| [docs/competition/](docs/competition/) | The CSTAM book (rules, scoring) and the team task assignment |
