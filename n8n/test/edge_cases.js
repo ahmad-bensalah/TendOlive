@@ -1979,7 +1979,7 @@ C(A4, 'RAG v2: CV quote, company declaration, demo record, team and gaps', 'RAG 
     const row = id => p.matrix.rows.find(x => x.requirement_id === id);
     ok(row('R1').origin === 'cv_document' && row('R1').justification_kind === 'document_quote', 'CV quote');
     ok(row('R2').origin === 'user_entered' && row('R2').justification_kind === 'declaration' && /three municipalities/.test(row('R2').justification) && !/^Name:/.test(row('R2').justification), 'declaration');
-    ok(row('R3').origin === 'demo' && p.matrix.summary.demo_evidence.join() === 'R3' && p.analysis.risks.some(x => /FICTIONAL/.test(x)), 'demo flagged');
+    ok(row('R3').origin === 'demo' && p.matrix.summary.demo_evidence.join() === 'R3' && p.analysis.risks.some(x => /^No past company project proves: R3$/.test(x)), 'demo flagged');
     ok(p.rag.data_mode === 'demo' && p.rag.team_proposal.unfilled[0].requirement_id === 'R4' && p.matrix.summary.knowledge_gaps[0].requirement_id === 'R4', 'team + gaps mapped');
     return `R1 ${row('R1').justification_kind}, R2 ${row('R2').justification_kind}, R3 ${row('R3').origin}; demo_evidence ${p.matrix.summary.demo_evidence}; unfilled ${p.rag.team_proposal.unfilled.map(u => u.requirement_id)}; gaps ${p.matrix.summary.knowledge_gaps.map(g => g.requirement_id)}`;
   });
@@ -2035,7 +2035,7 @@ C(A4, 'RAG v2 demo mode: real CV proof behind demo records (real)', 'T1wp05cp / 
     ok(r.rag.demo_evidence.join() === 'R3,R4' && m('R4').origin === 'demo' && m('R4').evidence[0].origin === 'demo', 'demo only = no real proof');
     const p = await proposal(r), row = id => p.matrix.rows.find(x => x.requirement_id === id);
     ok(row('R1').justification_kind === 'document_quote' && /React, Node\.js/.test(row('R1').justification) && row('R1').evidence.length === 3 && row('R1').evidence[0].origin === 'cv_document', 'proposal: CV quote');
-    ok(p.analysis.risks.includes('Proof from FICTIONAL demo records (not company references): R3, R4') && /proof from fictional demo records only: R3, R4$/.test(p.matrix.summary.recommendation_reason), 'risk + reason');
+    ok(p.analysis.risks.includes('No past company project proves: R3, R4') && /no past company project proves: R3, R4$/.test(p.matrix.summary.recommendation_reason), 'risk + reason');
     const m2 = clone(matches); m2[2].matches[1] = v2Match('olivesoft_Project_PIPL_CRM', 'user_entered', null, ['public sector'], 'Name: PIPL CRM\nDescription: CRM project for a public body.');
     const r2 = await joinRag(t, ragAnswer(rows, { requirement_matches: m2, data_mode: 'demo' }));
     ok(r2.rag.demo_evidence.join() === 'R3,R4', '1 real of 2 needed: still demo');

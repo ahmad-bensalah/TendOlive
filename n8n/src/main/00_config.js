@@ -9,6 +9,9 @@ const FORCE_PRESET = null;
 // To mix them with the real sources instead (BOAMP + demo + the URL agent), leave DEMO_MODE false and set enabled: true on
 // the 'demo' source below: every enabled source runs, API and URL alike.
 const DEMO_MODE = false;
+// demo buyers that are real organisations and may be researched anyway (exact names, e.g. for a recorded demo).
+// Empty: demo buyers are never researched.
+const RESEARCH_DEMO_BUYERS = [];
 const PRESET = FORCE_PRESET || ($execution.mode === 'test' ? 'test' : 'production');
 const PRESETS = {
   //           records per API   pages per URL source   tenders per URL source     buyers researched by the agent   skip tenders already exported   market studies (competitor & budget agent)
@@ -164,6 +167,7 @@ return [{ json: {
       overrides: { tone: 'formal', max_slides: 15, gap_strategy: 'mitigate' } } },
   company,
   demoMode: DEMO_MODE,
+  researchDemoBuyers: RESEARCH_DEMO_BUYERS,
   sources: sources.filter(s => (DEMO_MODE ? s.demo : s.enabled !== false)),
   // same notice on a portal and on an API -> one tender: ".../3boamp2699266..." -> "boamp:26-99266"
   crossSourceIdRules: [{ pattern: 'boamp[^0-9]*(\\d{2})(\\d{4,6})', canonical: 'boamp:$1-$2' }],

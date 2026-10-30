@@ -117,6 +117,8 @@ const __http = __transport(typeof this !== 'undefined' && this && this.helpers ?
 const cfg = {
   mode: __env.LLM_MODE === 'real' ? 'real' : 'mock',
   projectDir: __projectDir,
+  pricingFile: __env.PRICING_FILE || undefined,
+  knowledgeDir: __env.KNOWLEDGE_DIR || undefined,
   llm: {
     // AGENTS_LLM_BASE_URL (set by n8n/init): GROQ_BASE_URL would also be read by n8n's own Groq SDK, which then doubles /openai/v1
     apiKey: __env.GROQ_API_KEY, model: __env.GROQ_MODEL, baseUrl: __env.AGENTS_LLM_BASE_URL || __env.GROQ_BASE_URL || undefined, transport: __http,

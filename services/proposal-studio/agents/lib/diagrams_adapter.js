@@ -77,7 +77,8 @@ function buildArchitectureSlide(diagram, data, language) {
     blocks.push({
       kind: 'image',
       src: diagram.src,
-      caption: diagram.caption || i18n.translate('architecture_title', language)
+      caption: diagram.caption || i18n.translate('architecture_title', language),
+      ...(diagram.wide ? { wide: true } : {})
     });
   } else {
     blocks.push({

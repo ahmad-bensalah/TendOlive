@@ -94,10 +94,13 @@ function checkNames(text, allowedNames, path = '') {
     }
     
     // Check if this name is in allowed list (case-insensitive, partial match)
-    const isAllowed = allowedNames.some(allowed => {
+    const known = n => allowedNames.some(allowed => {
       const allowedLower = String(allowed).toLowerCase();
-      return nameLower.includes(allowedLower) || allowedLower.includes(nameLower);
+      return n.includes(allowedLower) || allowedLower.includes(n);
     });
+    // "Python et Airflow" is two names joined by "et" (the French "and"): each part known is enough
+    const parts = nameLower.split(/\s+(?:et|and)\s+/);
+    const isAllowed = known(nameLower) || (parts.length > 1 && parts.every(known));
     
     if (!isAllowed) {
       violations.push(`${path}: name "${name}" not found in input data`);

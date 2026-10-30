@@ -537,6 +537,21 @@ class StudioHandler(BaseHTTPRequestHandler):
 
         body = self.rfile.read(length) if length > 0 else b""
 
+        if path == "/api/render/mermaid":
+            # the deck agents' architecture diagram: Mermaid text -> SVG (mermaid_render.py)
+            if not self._check_api_auth():
+                self._send_json({"status": "error", "message": "Unauthorized: invalid or missing API key"}, 401)
+                return
+            try:
+                import mermaid_render
+                text = json.loads(body.decode("utf-8")).get("mermaid", "")
+                self._send_json({"status": "ok", "svg": mermaid_render.render(text, _get_python_executable())})
+            except ValueError as e:
+                self._send_json({"status": "error", "message": str(e)}, 400)
+            except Exception as e:
+                self._send_json({"status": "error", "message": f"render failed: {e}"}, 502)
+            return
+
         if path == "/api/decks":
             if not self._check_api_auth():
                 self._send_json({"status": "error", "message": "Unauthorized: invalid or missing API key"}, 401)

@@ -184,7 +184,7 @@ def estimate_block_height(block: Dict[str, Any]) -> int:
         # header 50px + 45px per row
         return 60 + len(rows) * 48
     elif kind == "image":
-        return 380
+        return 440 if block.get("wide") else 380
     elif kind == "cards":
         return 320
     return 100
@@ -321,7 +321,7 @@ def block_to_elements(block: Dict[str, Any], x: int, y: int, width: int, theme: 
     elif kind == "image":
         src = block.get("src", "")
         caption = block.get("caption")
-        img_h = 320 if caption else 360
+        img_h = (380 if caption else 420) if block.get("wide") else (320 if caption else 360)
         res = [{
             "id": _uuid_id("el_img"),
             "type": "image",
@@ -505,7 +505,10 @@ def layout_content_slide(slide_info: Dict[str, Any], theme: Dict[str, Any], area
 
     # Decide layout mode: 2 columns if 2 short blocks (or 3 short blocks), otherwise vertical stack
     use_2col = False
-    if len(blocks) == 2:
+    # a wide diagram (the architecture drawn by Mermaid, much wider than tall) is unreadable in a half column
+    if any(b.get("kind") == "image" and b.get("wide") for b in blocks):
+        pass
+    elif len(blocks) == 2:
         # If both are short, 2 columns looks great
         b1_kind = blocks[0].get("kind")
         b2_kind = blocks[1].get("kind")

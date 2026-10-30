@@ -8,6 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 const { checkSlide, getAllowedNumbers, getAllowedNames, scrubText } = require('./checks.js');
+const { checkWritten, languageLine } = require('./lang.js');
 const { buildSystemPrompt, wrapTenderData, withFeedback, makeCaller, runAgentLoop } = require('./llm.js');
 const { scanForInjection } = require('./input.js');
 
@@ -340,7 +341,7 @@ async function executeAgent1Real(input, readyFacts, options = {}) {
   const call = makeCaller(options);
   const system = buildSystemPrompt(AGENT1_PROMPT);
   const data = { tender: input.tender, match: input.match, ready_facts: readyFacts };
-  const user = `Write the text for this tender.\n${wrapTenderData(data)}`;
+  const user = `Write the text for this tender.\n${languageLine(readyFacts.language)}\n${wrapTenderData(data)}`;
 
   const loop = await runAgentLoop({
     call,
@@ -353,6 +354,10 @@ async function executeAgent1Real(input, readyFacts, options = {}) {
       if (!Array.isArray(json.responses) || json.responses.length !== n) {
         v.push(`responses must have exactly ${n} entries (one per requirement), got ${Array.isArray(json.responses) ? json.responses.length : 0}`);
       }
+      // the sentences the LLM wrote must be in the deck's language (the tender's words and evidence names are not checked)
+      const list = (k) => (Array.isArray(json[k]) ? json[k] : []).map((t, i) => [`${k}[${i}]`, t]);
+      v.push(...checkWritten([['understanding', json.understanding], ...list('benefits'), ...list('needs'), ...list('next_steps'),
+        ...(Array.isArray(json.responses) ? json.responses : []).map((r, i) => [`responses[${i}].response`, r && r.response])], readyFacts.language));
       return v;
     }
   });

@@ -33,6 +33,7 @@ services:
       RAG_TENDERS_FILE: /state/tenders.json      # the tender store n8n fills (POST /retrieve/tender)
       RAG_DB_DIR: /index/chroma_db               # the vector index: rebuilt at start when the knowledge base or the code changed
       RAG_CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+      GCP_BILLING_API_KEY: ${GCP_BILLING_API_KEY:-}  # optional: Pricing page "Update cloud prices" for Google Cloud
       TZ: ${GENERIC_TIMEZONE:-Europe/Paris}
     volumes:
       - ./knowledge-base:/app/data               # records added in the web app are written here
@@ -65,6 +66,8 @@ services:
       PUBLIC_EDITOR_URL: http://localhost:8091
       MAX_CORRECTION_ROUNDS: "0"
       TEMPLATES_AUTOIMPORT: "1"                   # templates/inbox (the 2 default templates) imported at start
+      PRICING_FILE: /data/pricing/pricing.json
+      KNOWLEDGE_DIR: /data/kb
       PYTHONUTF8: "1"
       TZ: ${GENERIC_TIMEZONE:-Europe/Paris}
     volumes:
@@ -76,6 +79,9 @@ services:
       # the whole templates/ folder: library and trash (imported templates, previews) AND settings.json (default template,
       # theme choices). Filled from the image on first use (inbox with the 2 default templates, schema, guide)
       - studio_templates:/app/studio/templates
+      - ./knowledge-base/pricing:/data/pricing:ro        # pricing file (read by the agents' tests; the agents run in n8n)
+      - ./knowledge-base/projects:/data/kb/projects:ro
+      - ./knowledge-base/tech_stacks:/data/kb/tech_stacks:ro
     ports: ["127.0.0.1:8091:8091"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8091/api/config', timeout=5).status == 200 else 1)"]
@@ -102,6 +108,7 @@ services:
       AGENTS_WEBHOOK_KEY: ${AGENTS_WEBHOOK_KEY:-} # required (checked at start)
       # our pipeline (Main's Config, patched at import by init.js)
       PIPELINE_DEMO_MODE: ${PIPELINE_DEMO_MODE:-false}
+      PIPELINE_RESEARCH_DEMO_BUYERS: ${PIPELINE_RESEARCH_DEMO_BUYERS:-}
       PIPELINE_PRESET: ${PIPELINE_PRESET:-}
       PIPELINE_URL_SOURCES: ${PIPELINE_URL_SOURCES:-auto}
       PIPELINE_AUTO_DECK: ${PIPELINE_AUTO_DECK:-top1}
@@ -115,6 +122,8 @@ services:
       NODE_FUNCTION_ALLOW_BUILTIN: fs,path,crypto
       N8N_RUNNERS_TASK_TIMEOUT: "1200"
       RFP_STUDIO_DIR: /data/rfp-studio
+      PRICING_FILE: /data/pricing/pricing.json
+      KNOWLEDGE_DIR: /data/kb
       AGENTS_REGISTRY_DIR: /home/node/.n8n/rfp-registry
       STUDIO_BASE_URL: http://proposal-studio:8091
       PUBLIC_EDITOR_URL: http://localhost:8091
@@ -135,6 +144,9 @@ services:
     volumes:
       - n8n_data:/home/node/.n8n                  # database, encryption key, agents' registry (rfp-registry)
       - ./services/proposal-studio:/data/rfp-studio:ro   # the agents' prompts, catalog, workflows
+      - ./knowledge-base/pricing:/data/pricing:ro        # OliveSoft's day rates, cloud and AI prices (web app's Pricing page)
+      - ./knowledge-base/projects:/data/kb/projects:ro   # real projects and departments for the references slide
+      - ./knowledge-base/tech_stacks:/data/kb/tech_stacks:ro
     ports: ["127.0.0.1:5679:5678"]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5678/healthz/readiness').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]

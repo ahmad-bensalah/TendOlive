@@ -23,7 +23,8 @@ for (const { json: t } of $input.all()) {
   const g = groups.get(t.buyer_key) || { buyer_key: t.buyer_key, buyer_id: t.buyer_id, name: (t.buyer && t.buyer.name) || '', country: (t.buyer && t.buyer.country) || null,
     language: t.language || null, tenders: [], emails: new Set(), phones: new Set(), websites: new Set(), addresses: new Set(), portals: new Set(), submission: new Set(), fit: 0, nearest: 99999, real: false,
     ids: new Set(), sirens: new Set(), places: new Set() };
-  g.real = g.real || [t.source, ...(t.also_seen_in || []).map(x => x.source)].some(s => !demoSources.has(s));
+  g.real = g.real || [t.source, ...(t.also_seen_in || []).map(x => x.source)].some(s => !demoSources.has(s))
+    || (cfg.researchDemoBuyers || []).includes((t.buyer && t.buyer.name) || '');
   const c = (t.buyer && t.buyer.contacts) || {};
   if (c.email) g.emails.add(c.email); if (c.phone) g.phones.add(c.phone); if (c.website) g.websites.add(c.website); if (c.address) g.addresses.add(c.address);
   const bu = t.buyer || {}, id = String(bu.national_id || '').replace(/\s/g, '');

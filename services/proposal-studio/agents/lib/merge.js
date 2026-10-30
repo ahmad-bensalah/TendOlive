@@ -12,9 +12,12 @@ const SECTIONS = [
   { ids: ['s3', 's3b'],       fr: 'Solution et architecture',          en: 'Solution and architecture' },
   { ids: ['s4', 's6', 's7'],  fr: 'Atouts, équipe et références',      en: 'Why us, team, references' },
   { ids: ['s5', 's10'],       fr: 'Planning et risques',               en: 'Planning and risks' },
-  { ids: ['s9', 's8', 's11'], fr: 'Offre financière et support',       en: 'Pricing and support' }
+  { ids: ['s12', 's9', 's8', 's11'], fr: 'Offre financière et support', en: 'Pricing and support' }
 ];
 const SLIDE_ORDER = SECTIONS.flatMap(sec => sec.ids);
+// Slides that exist only when their data does (s12: competitive context, from a successful market
+// study): never replaced by a placeholder
+const OPTIONAL_SLIDES = new Set(['s12']);
 
 /**
  * Strips the 'id' field from a slide (platform doesn't accept it)
@@ -139,6 +142,7 @@ function mergeDeck(params) {
     // s3c removed entirely - no class diagram for any project type
     
     const slide = slideById.get(slideId);
+    if (!slide && OPTIONAL_SLIDES.has(slideId)) continue;
     
     if (slide && Array.isArray(slide.blocks)) {
       // The contact is on the template's closing page: no contact line on "Prochaines étapes"
@@ -333,6 +337,7 @@ if (typeof module !== 'undefined' && module.exports) {
     createPlaceholderSlide,
     formatDate,
     SLIDE_ORDER,
-    SECTIONS
+    SECTIONS,
+    OPTIONAL_SLIDES
   };
 }

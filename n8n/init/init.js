@@ -99,6 +99,7 @@ function settings(cfg) {
     studioUrl: (env('PIPELINE_STUDIO_URL') || 'http://proposal-studio:8091').replace(/\/+$/, ''),
     demoUrl: env('PIPELINE_DEMO_TENDERS_URL') || 'http://demo-tenders:8004/tenders',
     // true = the demo tenders only | with = the demo tenders WITH the real sources | false = the real sources only
+    researchDemoBuyers: env('PIPELINE_RESEARCH_DEMO_BUYERS').split('|').map(x => x.trim()).filter(Boolean),
     demoMode: /^(with|both|add)$/i.test(env('PIPELINE_DEMO_MODE')) ? 'with' : on('PIPELINE_DEMO_MODE') ? 'only' : 'off',
     // test (small limits: 20 records per API, 3 buyers, 3 market studies) | production | empty = Config's rule (CLI runs: production)
     preset: /^(test|production)$/i.test(env('PIPELINE_PRESET')) ? env('PIPELINE_PRESET').toLowerCase() : null,
@@ -123,6 +124,7 @@ function ourWorkflows(cfg) {
   js = swap(js, "request: { method: 'GET', url: 'http://host.docker.internal:8004/tenders' }", `request: { method: 'GET', url: ${JSON.stringify(s.demoUrl)} }`, 'demo source');
   if (s.demoMode === 'only') js = swap(js, 'const DEMO_MODE = false;', 'const DEMO_MODE = true;', 'DEMO_MODE');
   if (s.demoMode === 'with') js = swap(js, "{ type: 'api', name: 'demo', demo: true, enabled: false,", "{ type: 'api', name: 'demo', demo: true, enabled: true,", 'demo source on');
+  if (s.researchDemoBuyers.length) js = swap(js, 'const RESEARCH_DEMO_BUYERS = [];', `const RESEARCH_DEMO_BUYERS = ${JSON.stringify(s.researchDemoBuyers)};`, 'RESEARCH_DEMO_BUYERS');
   if (s.preset) js = swap(js, 'const FORCE_PRESET = null;', `const FORCE_PRESET = '${s.preset}';`, 'FORCE_PRESET');
   if (s.autoDeck !== 'top1') js = swap(js, "const AUTO_DECK = 'top1';", `const AUTO_DECK = '${s.autoDeck}';`, 'AUTO_DECK');
   if (!s.urlSources) js = swap(js, 'sources: sources.filter(s => (DEMO_MODE ? s.demo : s.enabled !== false)),',

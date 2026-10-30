@@ -63,96 +63,78 @@ function buildBudgetScenarios(input, catalog, language) {
   return { hasScenarios: true, scenarios, currency: est.currency, warnings };
 }
 
+/** 1234567 -> "1 234 567" (the deck's number style; no locale data needed in n8n). */
+function fmtAmount(n) {
+  const v = Number(n);
+  if (!Number.isFinite(v)) return String(n);
+  return String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+}
+
 /**
- * Competitive positioning slide (s12). Returns null if no competition data.
- * Fields: title, blocks (bullets for positioning + table of competitors), notes, warnings
+ * Competitive context slide (s12), from the market study of awarded comparable contracts.
+ * Returns null unless the study succeeded (status OK) and found competitors or a bid count:
+ * no slide is better than a slide of guesses.
+ * The slide shows facts only (amounts, counts, names), labelled in the deck language. The market
+ * agent's own sentences (positioning, budget comment) are written in English, so they go to the
+ * speaker notes, never on the slide. The estimated range is shown only on the same terms as the
+ * n8n adapter (3+ comparables, confidence above "very low").
  */
 function buildCompetitiveSlide(input, language) {
   const fr = language !== 'en';
   const comp = input.competition || {};
-  
-  // Need at least positioning OR competitors
-  if (!comp.positioning && (!comp.competitors || comp.competitors.length === 0)) {
-    return null;
-  }
+  if (comp.status !== 'OK') return null;
+  const competitors = (comp.competitors || []).filter(c => c && c.name);
+  if (competitors.length === 0 && comp.median_bids == null) return null;
+
+  const est = comp.budget_estimate;
+  const showRange = est && est.low != null && est.high != null && est.mid != null
+    && Number(est.comparables) >= 3 && est.confidence !== 'very low';
+  const cur = (est && est.currency) || '';
 
   const blocks = [];
-  const warnings = [];
-  const notes = [];
-
-  // Budget context
-  if (comp.declared_value || comp.budget_estimate) {
-    const items = [];
-    if (comp.declared_value) {
-      items.push(fr 
-        ? `Budget déclaré : ${comp.declared_value}`
-        : `Declared budget: ${comp.declared_value}`);
-    }
-    if (comp.budget_estimate && comp.budget_estimate.mid) {
-      const est = comp.budget_estimate;
-      items.push(fr
-        ? `Fourchette estimée : ${est.low} - ${est.high} ${est.currency || ''} (médiane : ${est.mid})`
-        : `Estimated range: ${est.low} - ${est.high} ${est.currency || ''} (median: ${est.mid})`);
-    }
-    if (comp.median_bids) {
-      items.push(fr
-        ? `Nombre médian de soumissionnaires : ${comp.median_bids}`
-        : `Median number of bidders: ${comp.median_bids}`);
-    }
-    if (items.length) blocks.push({ kind: 'bullets', items });
+  const items = [];
+  if (comp.declared_value) items.push(fr ? `Budget déclaré par l'acheteur : ${comp.declared_value}` : `Buyer's declared budget: ${comp.declared_value}`);
+  if (showRange) {
+    items.push(fr
+      ? `Marchés comparables attribués : ${fmtAmount(est.low)} à ${fmtAmount(est.high)} ${cur} (médiane ${fmtAmount(est.mid)}, ${est.comparables} contrats)`
+      : `Comparable awarded contracts: ${fmtAmount(est.low)} to ${fmtAmount(est.high)} ${cur} (median ${fmtAmount(est.mid)}, ${est.comparables} contracts)`);
   }
+  if (comp.median_bids != null) items.push(fr ? `Nombre médian d'offres reçues : ${comp.median_bids}` : `Median number of bids received: ${comp.median_bids}`);
+  if (items.length) blocks.push({ kind: 'bullets', items });
 
-  // Positioning advice
-  if (comp.positioning) {
-    blocks.push({
-      kind: 'text',
-      text: comp.positioning
-    });
-  }
-
-  // Competitors table (past wins/losses)
-  const competitors = (comp.competitors || []).filter(c => c.name);
-  if (competitors.length > 0) {
-    const topCompetitors = competitors
-      .sort((a, b) => (b.past_wins || 0) - (a.past_wins || 0))
-      .slice(0, 8);
-    
+  if (competitors.length) {
+    const none = fr ? 'n.d.' : 'n/a';
     blocks.push({
       kind: 'table',
-      columns: fr
-        ? ['Concurrent', 'Victoires', 'Dernière victoire', 'Montant moyen']
-        : ['Competitor', 'Wins', 'Last win', 'Average amount'],
-      rows: topCompetitors.map(c => [
-        c.name,
-        String(c.past_wins || 0),
-        c.last_win || (fr ? 'Aucune' : 'None'),
-        c.avg_amount ? `${c.avg_amount} ${comp.budget_estimate?.currency || ''}` : (fr ? 'N/A' : 'N/A')
-      ])
+      columns: fr ? ['Concurrent', 'Marchés gagnés', 'Dernier gain', 'Montant moyen'] : ['Competitor', 'Contracts won', 'Last win', 'Average amount'],
+      rows: [...competitors]
+        .sort((a, b) => (b.past_wins || 0) - (a.past_wins || 0))
+        .slice(0, 8)
+        .map(c => [
+          c.name,
+          c.past_wins == null ? none : String(c.past_wins),
+          c.last_win || none,
+          c.avg_amount != null ? `${fmtAmount(c.avg_amount)} ${cur}`.trim() : none
+        ])
     });
   }
 
-  // Comparables info in notes
-  if (comp.comparables && comp.comparables.length > 0) {
-    const titles = comp.comparables.slice(0, 3).map(c => c.title || 'Untitled').join('; ');
-    notes.push(fr
-      ? `Contrats comparables : ${titles}`
-      : `Comparable contracts: ${titles}`);
-  }
-
-  if (comp.budget_comment) {
-    notes.push(comp.budget_comment);
-  }
+  const notes = [];
+  if (comp.positioning) notes.push(comp.positioning);
+  if (comp.budget_comment) notes.push(comp.budget_comment);
+  const titles = (comp.comparables || []).slice(0, 3).map(c => c && c.title).filter(Boolean);
+  if (titles.length) notes.push((fr ? 'Contrats comparables : ' : 'Comparable contracts: ') + titles.join('; '));
+  notes.push(fr ? 'Source : marchés publics attribués (DECP, TED, TUNEPS).' : 'Source: awarded public contracts (DECP, TED, TUNEPS).');
 
   return {
     id: 's12',
     type: 'content',
-    title: fr ? 'Contexte concurrentiel' : 'Competitive Context',
+    title: fr ? 'Contexte concurrentiel' : 'Competitive context',
     blocks,
-    notes: notes.join('\n\n') || undefined,
-    warnings: warnings.length ? warnings : undefined
+    notes: notes.join('\n\n')
   };
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { buildBudgetScenarios, buildCompetitiveSlide };
+  module.exports = { buildBudgetScenarios, buildCompetitiveSlide, fmtAmount };
 }

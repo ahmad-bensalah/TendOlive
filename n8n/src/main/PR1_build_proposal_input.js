@@ -108,7 +108,7 @@ const out = tenders.map(t => {
     : rule === 'bid' ? ['review', `${notInWhy}: check them before deciding (the ${rows.length} requirement(s) of the matrix are covered by internal evidence)`]
     : [rule, `${ruleWhy}; ${notInWhy}`];
   // "covered" by a fictional record is not company evidence: the reason says which rows rest on demo records only
-  const recommendation_reason = ragOk && demoRows.length ? `${why}; proof from fictional demo records only: ${demoRows.join(', ')}` : why;
+  const recommendation_reason = ragOk && demoRows.length ? `${why}; no past company project proves: ${demoRows.join(', ')}` : why;
 
   // ---- internal assets that prove a requirement (from the matrix), grouped like the deck uses them: for = the rows it proves,
   // weak_for = the rows where the RAG only listed it next to the proof; the suggested assets are the proving ones only
@@ -208,7 +208,7 @@ const out = tenders.map(t => {
     t.days_left == null ? 'No deadline found in the notice: check the tender documents' : t.days_left < 15 ? `Short deadline: ${t.days_left} days left` : '',
     mandatoryGaps.length ? `No internal evidence for mandatory requirement(s): ${mandatoryGaps.map(r => r.requirement_id).join(', ')}` : '',
     notInMatrix.length ? `Obligation(s) of the notice not in the requirements matrix (never checked against internal evidence): ${notInMatrix.map(s => `"${s}"`).join(' | ')}` : '',
-    demoRows.length ? `Proof from FICTIONAL demo records (not company references): ${demoRows.join(', ')}` : '',
+    demoRows.length ? `No past company project proves: ${demoRows.join(', ')}` : '',
     // the service lines are not the model's clear answer: none matched, or found only in its reason, or it listed every service
     (a.checks || []).some(c => /^(no_service_matched|services_from_reason|services_all_listed)$/.test(c))
       ? `Service lines not stated clearly by the analysis (${(a.checks || []).filter(c => /^(no_service_matched|services_from_reason|services_all_listed)$/.test(c)).join(', ')}): check which OliveSoft services the tender needs` : '',

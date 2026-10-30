@@ -469,3 +469,20 @@ The RFP Deck Studio agent system is **production-ready** from a logic and testin
 **Report Generated:** 2024-10-18  
 **System Version:** 1.0.0  
 **Status:** ✅ READY FOR INTEGRATION
+
+---
+
+## Addendum (2026-10-30, integration team)
+
+Changes made to the agents after this report; evaluated in [docs/evaluation-report.md §4](../../../../docs/evaluation-report.md#4-deck-quality):
+
+- **Agent 4 (budget):** prices from `knowledge-base/pricing/pricing.json` (Pricing page): people-days × day rate of the
+  role's level, then the monthly run on the cloud the tender names (Azure, Google Cloud, or AWS / Oracle once their
+  prices are entered) and AI APIs. One table; the LLM only chooses quantities (`lib/pricing.js`, `lib/agent4.js`).
+- **Agent 5 (references):** when the evidence names no project, OliveSoft's real projects of the tender's technologies,
+  else of its department, when the RAG fit is 80 % or more (`lib/references.js`).
+- **Language:** sentences in English in a French deck, and input field names, are sent back to the agent (`lib/lang.js`).
+- **Agents 2+3 (diagrams):** the architecture is generated as Mermaid and drawn by the studio (`POST /api/render/mermaid`),
+  shown across the slide; plans staffed by the project manager alone are sent back.
+- **Competitive context** slide from the market study (`lib/competitive.js`).
+- Tests: 407 agent tests pass (2026-10-30).

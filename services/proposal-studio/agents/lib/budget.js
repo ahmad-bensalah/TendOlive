@@ -320,6 +320,7 @@ function checkPlanConsistency(plan, llmPeople, workdaysPerWeek = 5) {
 function buildBudgetTableRows(budget, language = 'fr', maxRows = 8) {
   const i18n = require('./i18n.js');
   const rows = [];
+  const rowCents = [];
   
   // People (group by role if many)
   if (budget.people.items.length > 0) {
@@ -334,6 +335,7 @@ function buildBudgetTableRows(budget, language = 'fr', maxRows = 8) {
         : '[TO FILL: total]';
       
       rows.push([roleLabel, quantity, unitPrice, total]);
+      rowCents.push(item.totalCents);
     });
   }
   
@@ -350,6 +352,7 @@ function buildBudgetTableRows(budget, language = 'fr', maxRows = 8) {
         : '[TO FILL: total]';
       
       rows.push([label, quantity, unitPrice, total]);
+      rowCents.push(item.totalCents);
     });
   }
   
@@ -361,14 +364,16 @@ function buildBudgetTableRows(budget, language = 'fr', maxRows = 8) {
       ? formatCurrency(budget.support.totalCents, language, budget.currency)
       : '[TO FILL: total]';
     rows.push([supportLabel, supportPercent, '-', supportTotal]);
+    rowCents.push(budget.support.totalCents);
   }
   
   // Limit rows
   if (rows.length > maxRows) {
-    // Group small items
+    // Group the last items into one row carrying their sum (never a blank to fill)
+    const cut = rowCents.slice(maxRows - 1).reduce((a, c) => a + c, 0);
     rows.splice(maxRows - 1);
     const otherLabel = language === 'fr' ? 'Autres postes' : 'Other items';
-    rows.push([otherLabel, '-', '-', '[TO FILL: total]']);
+    rows.push([otherLabel, '-', '-', formatCurrency(cut, language, budget.currency)]);
   }
   
   return rows;

@@ -44,6 +44,18 @@ test('v2: team from CV assets (one person per CV), roles mapped, unknown role no
   assert.strictEqual(roleFromCv({ title: 'Senior React / Redux developer', snippets: [] }), 'Frontend');
 });
 
+test('CV roles: OliveSoft data and BI profiles are priced as backend, the title wins over the snippets', () => {
+  // titles of the knowledge base CVs (2026-10-30): before, all of these had no role, so a BI deck was costed with a PM only
+  const role = (title, snippets = []) => roleFromCv({ title, snippets });
+  assert.strictEqual(role('Owen Parker - Data Engineer', ['Built data quality checks in Airflow']), 'Backend');
+  assert.strictEqual(role('Sofia Nguyen - Tech Lead – Business Intelligence'), 'Backend');
+  assert.strictEqual(role('Liam Carter - Software Developer'), 'Backend');
+  assert.strictEqual(role('Ava Thompson - Cloud Infrastructure Engineer'), 'DevOps');
+  assert.strictEqual(role('Mateo Silva - Product Owner – Responsable produit'), 'PM');
+  assert.strictEqual(role('Daniel Kim - Business Analyst'), null, 'no priced role: not invented');
+  assert.strictEqual(role('Jane Doe', ['QA test engineer, Selenium']), 'QA', 'snippets still used when the title says nothing');
+});
+
 test('v2: certifications only from the evidence', () => {
   const certs = normalizeInput(V2).input.match.certifications;
   assert.ok(certs.list.includes('PMP'));

@@ -200,3 +200,27 @@ class TestFontSizes(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WideDiagramTests(unittest.TestCase):
+    """The architecture drawn by Mermaid is wide and flat: across the slide, the bullets below (not in a half column)."""
+
+    def _image_and_bullets(self, wide):
+        theme = L._normalize_theme({})
+        img = {"kind": "image", "src": "data:image/svg+xml;base64,PHN2Zy8+", "caption": "Architecture technique"}
+        if wide:
+            img["wide"] = True
+        slide = L.layout_content_slide({"title": "Architecture", "blocks": [img, {"kind": "bullets", "items": ["Portail", "Entrepôt"]}]}, theme)
+        image = next(e for e in slide["elements"] if e["type"] == "image")
+        bullets = next(e for e in slide["elements"] if e["type"] == "bullets")
+        return image, bullets
+
+    def test_wide_image_spans_the_slide_with_bullets_below(self):
+        image, bullets = self._image_and_bullets(wide=True)
+        normal, _ = self._image_and_bullets(wide=False)
+        self.assertGreater(image["width"], normal["width"] * 1.8)
+        self.assertGreater(bullets["y"], image["y"] + image["height"])
+
+    def test_wide_is_a_valid_image_field(self):
+        slide = {"type": "content", "title": "A", "blocks": [{"kind": "image", "src": "x.svg", "wide": True}]}
+        self.assertEqual(L.validate_slide_spec(slide), [])

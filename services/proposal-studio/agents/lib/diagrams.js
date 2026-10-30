@@ -7,39 +7,84 @@
 
 const { renderArchitecture, renderRoadmap, renderClassDiagram, scanSVGSecurity } = require('./svg.js');
 const { buildSystemPrompt, wrapTenderData, withFeedback, makeCaller, runAgentLoop } = require('./llm.js');
+const { checkWritten, languageLine } = require('./lang.js');
+
+// Layers drawn left to right in this order; unknown groups go after them
+const ARCH_GROUPS = ['external', 'frontend', 'backend', 'data', 'infra'];
+const ARCH_GROUP_TITLES = {
+  fr: { external: 'Externe', frontend: 'Frontend', backend: 'Backend', data: 'Données', infra: 'Infrastructure' },
+  en: { external: 'External', frontend: 'Frontend', backend: 'Backend', data: 'Data', infra: 'Infrastructure' }
+};
+// Fill lightness of each layer's boxes, mixed from the theme primary towards white
+const ARCH_GROUP_TINT = { external: 0.85, frontend: 0.15, backend: 0, data: 0.3, infra: 0.6 };
+
+function mixWithWhite(hex, amount) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  const ch = [n >> 16, (n >> 8) & 255, n & 255].map(c => Math.round(c + (255 - c) * amount));
+  return '#' + ch.map(c => c.toString(16).padStart(2, '0')).join('');
+}
+
+function mermaidText(text) {
+  // No quotes or markdown/HTML in labels: Mermaid strings cannot escape them reliably
+  return String(text).replace(/["`<>]/g, "'").replace(/[\r\n]+/g, ' ').trim();
+}
 
 /**
- * Generates Mermaid text from architecture structure
+ * Generates Mermaid text from architecture structure: one subgraph per layer, theme colours.
+ * @param {object} structure - { nodes: [{id, label, group}], edges: [{from, to, label}] }
+ * @param {object} theme - { primary } (hex)
+ * @param {string} language - 'fr' or 'en' (layer titles)
  */
-function generateArchitectureMermaid(structure) {
+function generateArchitectureMermaid(structure, theme = {}, language = 'fr') {
   const { nodes = [], edges = [] } = structure;
-  
+
   if (nodes.length === 0) {
     return null;
   }
-  
-  let mermaid = 'graph LR\n';
-  
-  // Define nodes (safe IDs, quoted labels)
+
+  const safe = (id) => 'n_' + String(id).replace(/[^a-zA-Z0-9]/g, '_');
+  const titles = ARCH_GROUP_TITLES[language] || ARCH_GROUP_TITLES.fr;
+  const primary = /^#[0-9a-f]{6}$/i.test(theme.primary || '') ? theme.primary : '#1F4E79';
+
+  const groups = {};
   nodes.forEach(node => {
-    const safeId = node.id.replace(/[^a-zA-Z0-9]/g, '_');
-    const label = (node.label || node.id).replace(/"/g, '\\"');
-    mermaid += `  ${safeId}["${label}"]\n`;
+    const g = ARCH_GROUPS.includes(node.group) ? node.group : (node.group ? String(node.group) : 'backend');
+    (groups[g] = groups[g] || []).push(node);
   });
-  
-  // Define edges
+  const order = [...ARCH_GROUPS.filter(g => groups[g]), ...Object.keys(groups).filter(g => !ARCH_GROUPS.includes(g))];
+
+  let mermaid = 'flowchart LR\n';
+  order.forEach(g => {
+    const gid = 'g_' + g.replace(/[^a-zA-Z0-9]/g, '_');
+    mermaid += `  subgraph ${gid}["${mermaidText(titles[g] || g)}"]\n`;
+    groups[g].forEach(node => {
+      const shape = g === 'data' ? ['[("', '")]'] : g === 'external' ? ['(["', '"])'] : ['["', '"]'];
+      mermaid += `    ${safe(node.id)}${shape[0]}${mermaidText(node.label || node.id)}${shape[1]}\n`;
+    });
+    mermaid += '  end\n';
+  });
+
   edges.forEach(edge => {
-    const fromId = edge.from.replace(/[^a-zA-Z0-9]/g, '_');
-    const toId = edge.to.replace(/[^a-zA-Z0-9]/g, '_');
-    
-    if (edge.label) {
-      const label = edge.label.replace(/"/g, '\\"');
-      mermaid += `  ${fromId} -->|"${label}"| ${toId}\n`;
-    } else {
-      mermaid += `  ${fromId} --> ${toId}\n`;
-    }
+    const label = edge.label ? `|"${mermaidText(edge.label)}"|` : '';
+    mermaid += `  ${safe(edge.from)} -->${label} ${safe(edge.to)}\n`;
   });
-  
+
+  // Colours: boxes in shades of the theme primary, layers as light bands
+  order.forEach(g => {
+    const tint = ARCH_GROUP_TINT[g] !== undefined ? ARCH_GROUP_TINT[g] : 0.45;
+    const fill = mixWithWhite(primary, tint);
+    const n = parseInt(fill.slice(1), 16);
+    const light = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+    const text = light > 0.6 ? '#1a1a1a' : '#ffffff';
+    const cls = 'c_' + g.replace(/[^a-zA-Z0-9]/g, '_');
+    mermaid += `  classDef ${cls} fill:${fill},stroke:${primary},stroke-width:1.5px,color:${text}\n`;
+    mermaid += `  class ${groups[g].map(n => safe(n.id)).join(',')} ${cls}\n`;
+    mermaid += `  style g_${g.replace(/[^a-zA-Z0-9]/g, '_')} fill:${mixWithWhite(primary, 0.94)},stroke:${mixWithWhite(primary, 0.6)},color:${primary}\n`;
+  });
+  mermaid += `  linkStyle default stroke:${mixWithWhite(primary, 0.35)},stroke-width:1.5px\n`;
+
   return mermaid;
 }
 
@@ -315,6 +360,12 @@ function validatePlanOutput(json, facts) {
       if (!Number.isInteger(r && r.people) || r.people < 1) v.push(`plan[${i}].roles[${j}].people must be a positive whole number`);
     });
   });
+  // a plan staffed by the project manager alone builds nothing: use the build roles the team has
+  const builders = Object.keys(available).filter(r => r !== 'pm' && available[r] > 0);
+  const used = new Set(plan.flatMap(ph => (ph && Array.isArray(ph.roles) ? ph.roles : []).map(r => String(r && r.role || '').toLowerCase())));
+  if (builders.length && !builders.some(r => used.has(r))) {
+    v.push(`no phase uses a build role: staff the build phases with ${builders.join(', ')} from team_profiles, not only pm`);
+  }
   const risks = Array.isArray(json.risks) ? json.risks : [];
   if (risks.length < 3 || risks.length > 5) v.push(`risks must have 3 to 5 entries, got ${risks.length}`);
   risks.forEach((r, i) => {
@@ -331,9 +382,9 @@ function svgDataUrl(svg) {
 }
 
 function makeDiagram(id, caption, svg, mermaid, warnings) {
-  const unsafe = scanSVGSecurity(svg);
-  if (unsafe.length) {
-    warnings.push(`Diagramme ${id} rejeté par le contrôle de sécurité : ${unsafe.join(', ')}`);
+  const { safe, violations } = scanSVGSecurity(svg);
+  if (!safe) {
+    warnings.push(`Diagramme ${id} rejeté par le contrôle de sécurité : ${violations.join(', ')}`);
     return null;
   }
   return { kind: 'image', id, src: svgDataUrl(svg), caption, sources: mermaid ? { mermaid } : {} };
@@ -350,7 +401,7 @@ async function executeDiagramAgentsReal(input, facts, options = {}) {
     avg_similar_project_months: facts.avgDurationMonths, team_profiles: facts.teamProfiles } };
 
   const archSystem = buildSystemPrompt(AGENT2_PROMPT);
-  const archUser = `Describe the architecture for this tender.\n${wrapTenderData(data)}`;
+  const archUser = `Describe the architecture for this tender.\n${languageLine(fr ? 'fr' : 'en')}\n${wrapTenderData(data)}`;
   const arch = await runAgentLoop({
     call, maxAttempts: options.maxAttempts || 3, initialViolations: options.feedback,
     build: (v) => ({ system: archSystem, user: withFeedback(archUser, v), temperature: 0.2, maxTokens: 2000 }),
@@ -360,25 +411,47 @@ async function executeDiagramAgentsReal(input, facts, options = {}) {
       (json.architecture?.edges || []).forEach((e, i) => {
         if (!ids.has(e.from) || !ids.has(e.to)) v.push(`architecture.edges[${i}] refers to an unknown node id`);
       });
+      // components are shown as bullets: no placeholder around a product name, and in the deck's language
+      const comps = (Array.isArray(json.components) ? json.components : []).filter(c => typeof c === 'string');
+      comps.forEach((c, i) => {
+        if (c.includes('[TO FILL')) v.push(`components[${i}]: no placeholder in a component ("${c.slice(0, 40)}"); name a technology of ready_facts.technologies or describe the component without a product name`);
+      });
+      v.push(...checkWritten(comps.map((c, i) => [`components[${i}]`, c]), fr ? 'fr' : 'en'));
       return v;
     }
   });
 
   const planSystem = buildSystemPrompt(AGENT3_PROMPT);
-  const planUser = `Propose the plan and risks for this tender.\n${wrapTenderData(data)}`;
+  const planUser = `Propose the plan and risks for this tender.\n${languageLine(fr ? 'fr' : 'en')}\n${wrapTenderData(data)}`;
   const plan = await runAgentLoop({
     call, maxAttempts: options.maxAttempts || 3, initialViolations: options.feedback,
     build: (v) => ({ system: planSystem, user: withFeedback(planUser, v), temperature: 0.2, maxTokens: 1500 }),
-    validate: (json) => validatePlanOutput(json, facts)
+    validate: (json) => [...validatePlanOutput(json, facts),
+      // risks and mitigations are shown as written: in the deck's language
+      ...checkWritten((Array.isArray(json.risks) ? json.risks : []).flatMap((r, i) => [[`risks[${i}].risk`, r && r.risk], [`risks[${i}].mitigation`, r && r.mitigation]]), fr ? 'fr' : 'en')]
   });
 
   // Architecture (always drawn: from the LLM structure, or a placeholder diagram)
   const archStruct = arch.ok ? arch.json.architecture : { nodes: [], edges: [] };
   if (!arch.ok) warnings.push(`Architecture : ${arch.error || arch.violations.slice(0, 3).join('; ')} (diagramme à compléter)`);
   const diagrams = [];
+  const archMermaid = generateArchitectureMermaid(archStruct, theme, fr ? 'fr' : 'en');
+  // the Mermaid text is always kept in the slide; an image from it only when a renderer is given (options.renderMermaid)
+  let archSvg = null;
+  if (archMermaid && typeof options.renderMermaid === 'function') {
+    try {
+      archSvg = await options.renderMermaid(archMermaid);
+    } catch (err) {
+      warnings.push(`Architecture : rendu Mermaid indisponible (${err && err.message}), schéma simplifié utilisé`);
+    }
+  }
   const archD = makeDiagram('architecture', fr ? 'Architecture technique' : 'Technical architecture',
-    renderArchitecture(archStruct, theme), generateArchitectureMermaid(archStruct), warnings);
-  if (archD) diagrams.push(archD);
+    archSvg || renderArchitecture(archStruct, theme), archMermaid, warnings);
+  if (archD) {
+    // the Mermaid drawing runs left to right, much wider than tall: shown across the slide
+    if (archSvg && archD.src) archD.wide = true;
+    diagrams.push(archD);
+  }
 
   // Plan: weeks summed by code; invalid plan gives a single placeholder phase
   let phases = plan.ok ? plan.json.plan.map(p => ({

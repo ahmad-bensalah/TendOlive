@@ -5,6 +5,8 @@
  * strips control characters, and scans for prompt injection attempts.
  */
 
+const { looksFrench } = require('./lang.js');
+
 const INJECTION_PATTERNS = [
   /ignore\s+(all\s+)?(previous|above)/i,
   /system\s+prompt/i,
@@ -155,7 +157,7 @@ function normalizeNewFormat(rawInput, input_warnings, suspicious_fields) {
     deadline: rawTender.deadline || '',
     days_to_deadline: rawTender.days_to_deadline || 0,
     project_type: projectTypeFromAnalysis(rawAnalysis) || inferProjectType(rawTender, rawAnalysis, rawMatrix),
-    requirements: extractRequirements(rawAnalysis, rawMatrix),
+    requirements: extractRequirements(rawAnalysis, rawMatrix, rawInput.language || rawTender.language || 'fr'),
     raw_text_excerpt: buildExcerpt(rawTender, rawAnalysis, rawBuyer),
     reference: cleanText(rawTender.reference) || '',
     estimated_value: cleanText(rawTender.estimated_value) || '',
@@ -168,11 +170,13 @@ function normalizeNewFormat(rawInput, input_warnings, suspicious_fields) {
   const engineers = extractEngineers(rawMatrix, rawRag);
   const match = {
     score: score > 1 ? score / 100 : score,
+    // the RAG fit of the requirement matrix (0..1, null when unknown): references from the catalog need 80 %
+    fit: typeof rawMatrix.summary?.fit_score === 'number' ? (rawMatrix.summary.fit_score > 1 ? rawMatrix.summary.fit_score / 100 : rawMatrix.summary.fit_score) : null,
     similar_projects: extractProjectsFromMatrix(rawMatrix, rawRag),
     why_us: extractWhyUs(rawAnalysis, rawMatrix),
     certifications: extractCertifications(rawMatrix, rawRag),
     engineers,
-    requirement_coverage: extractCoverage(rawMatrix)
+    requirement_coverage: extractCoverage(rawMatrix, rawInput.language || rawTender.language || 'fr')
   };
 
   // Nothing is invented: missing facts stay empty and the agents write [TO FILL: ...]
@@ -412,12 +416,23 @@ function inferProjectType(tender, analysis, matrix) {
 /**
  * Extracts requirements from analysis and matrix
  */
-function extractRequirements(analysis, matrix) {
+/**
+ * The requirement text a slide shows. n8n's analysis restates each requirement in English ("Dashboard must be built
+ * using Power BI."); the row also keeps the tender's own words (quote). A French deck shows the quote when it is French
+ * (a quote in another language, e.g. an Arabic notice analysed as English, keeps the restated text).
+ */
+function shownRequirement(row, language) {
+  const quote = cleanText(row.quote || '');
+  if (language === 'fr' && quote && quote.length <= 220 && looksFrench(quote)) return quote.charAt(0).toUpperCase() + quote.slice(1);
+  return row.requirement || row.skill;
+}
+
+function extractRequirements(analysis, matrix, language = 'fr') {
   // The matrix rows are the reference list (one row per requirement, with ids and coverage);
   // analysis.requirements is used only when there is no matrix
   // (v2 repeats the same requirements in both, so a complete matrix is used alone; a shorter
   // matrix is completed with the analysis list)
-  const fromMatrix = matrix && Array.isArray(matrix.rows) ? matrix.rows.map(r => r.requirement || r.skill).filter(Boolean) : [];
+  const fromMatrix = matrix && Array.isArray(matrix.rows) ? matrix.rows.map(r => shownRequirement(r, language)).filter(Boolean) : [];
   const fromAnalysis = [];
   if (analysis && analysis.requirements) {
     for (const category in analysis.requirements) {
@@ -533,23 +548,31 @@ function extractEngineers(matrix, rag) {
 
 function roleFromCv(asset) {
   const meta = asset.metadata && asset.metadata.role;
-  const text = `${meta || ''} ${asset.title} ${asset.snippets.join(' ')}`.toLowerCase();
   if (meta && ['backend', 'frontend', 'devops', 'pm', 'designer', 'qa'].includes(String(meta).toLowerCase())) {
     return { backend: 'Backend', frontend: 'Frontend', devops: 'DevOps', pm: 'PM', designer: 'Designer', qa: 'QA' }[String(meta).toLowerCase()];
   }
-  if (/project manager|chef de projet|\bpmp\b|scrum master/.test(text)) return 'PM';
+  // the CV title first ("Data Engineer"), the snippets only when the title says nothing:
+  // a data engineer whose CV mentions "data quality" is not QA
+  return roleFromText(`${meta || ''} ${asset.title}`) || roleFromText(asset.snippets.join(' '));
+}
+
+function roleFromText(raw) {
+  const text = String(raw || '').toLowerCase();
+  if (/project manager|chef de projet|\bpmp\b|scrum master|delivery manager|product owner/.test(text)) return 'PM';
   if (/\bux\b|\bdesigner\b/.test(text)) return 'Designer';  // word boundaries: "Redux" is not UX
-  if (/devops|sre|cloud engineer|kubernetes/.test(text)) return 'DevOps';
-  if (/\bqa\b|test engineer|testeur|quality/.test(text)) return 'QA';
+  if (/devops|\bsre\b|cloud (infrastructure )?engineer|kubernetes/.test(text)) return 'DevOps';
+  if (/\bqa\b|test engineer|testeur|quality assurance/.test(text)) return 'QA';
   if (/backend|back-end|java|spring/.test(text)) return 'Backend';
   if (/front|react|angular|vue|mobile|full-stack|fullstack/.test(text)) return 'Frontend';
+  // data, BI and AI engineers and plain developers are priced as backend (no separate data rate)
+  if (/developer|développeur|software engineer|data engineer|data platform|business intelligence|\bbi\b|\betl\b|data scien|ai engineer|machine learning/.test(text)) return 'Backend';
   return null;
 }
 
 /** Per-requirement coverage from the RAG matrix (score 0..1), used by the coverage score. */
-function extractCoverage(matrix) {
+function extractCoverage(matrix, language = 'fr') {
   return (matrix && Array.isArray(matrix.rows) ? matrix.rows : []).map(r => ({
-    requirement: cleanText(r.requirement || r.skill || ''),
+    requirement: cleanText(shownRequirement(r, language) || ''),
     score: typeof r.coverage_score === 'number' ? (r.coverage_score > 1 ? r.coverage_score / 100 : r.coverage_score) : null,
     status: r.coverage || null,
     evidence: (r.evidence || []).map(e => e.asset_id).filter(Boolean)

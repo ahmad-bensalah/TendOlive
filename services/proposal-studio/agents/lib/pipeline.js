@@ -35,6 +35,7 @@ const registry = require('./registry.js');
 const coverage = require('./coverage.js');
 const profileLib = require('./profile.js');
 const tokenBudget = require('./token_budget.js');
+const competitiveLib = require('./competitive.js');
 
 const STAGES = ['agent1', 'agent5', 'diagrams', 'agent4'];
 const STAGE_OF_SLIDE = {
@@ -78,12 +79,26 @@ function loadProfile(cfg) {
 }
 
 function loadCatalog(cfg) {
+  // OliveSoft's pricing file (knowledge-base/pricing/pricing.json, edited on the web app's Pricing page) wins
+  const pricing = cfg.pricingFile && readJson(cfg.pricingFile);
+  if (pricing && pricing.day_rates) return pricing;
   return readJson(path.join(cfg.projectDir || '', 'agents', 'catalog', 'pricing_catalog.json')) || {
     last_updated: '[TO FILL: date]', currency: 'EUR',
     daily_rates: { backend: 0, frontend: 0, devops: 0, pm: 0, designer: 0, qa: 0 },
     cloud: {}, api: {}, licenses: {}, support_percent_of_build: 0, contingency_percent: 0, margin_percent: 0,
     workdays_per_week: 5
   };
+}
+
+/** OliveSoft's real projects and departments (knowledge-base/projects, tech_stacks), for the references slide. */
+function loadReferenceCatalog(cfg) {
+  if (!cfg.knowledgeDir) return null;
+  const read = sub => {
+    let files = [];
+    try { files = fs.readdirSync(path.join(cfg.knowledgeDir, sub)).filter(f => f.endsWith('.json')); } catch (err) { return []; }
+    return files.map(f => readJson(path.join(cfg.knowledgeDir, sub, f))).filter(Boolean);
+  };
+  return { projects: read('projects'), stacks: read('tech_stacks') };
 }
 
 function llmOptions(cfg, stage, state) {
@@ -134,6 +149,15 @@ async function httpJson(cfg, method, urlPath, body) {
   } catch (err) {
     return { status: 0, json: null, text: `network error: ${err && err.message}` };
   }
+}
+
+/** The architecture's Mermaid drawn by the platform (POST /api/render/mermaid); throws, so the agent falls back to its own SVG. */
+async function renderMermaid(cfg, text) {
+  const res = await httpJson(cfg, 'POST', '/api/render/mermaid', { mermaid: text });
+  if (res.status !== 200 || !res.json || typeof res.json.svg !== 'string') {
+    throw new Error((res.json && res.json.message) || `HTTP ${res.status}`);
+  }
+  return res.json.svg;
 }
 
 // ── progress (pushed to the platform's generation record) ────────────────────
@@ -221,8 +245,8 @@ async function runAgent(stage, state, cfg, feedback) {
   if (state.quotaError) return failedEnvelope(stage, language, state.quotaError);
   const options = { mode: 'real', llm: llmOptions(cfg, stage, state), feedback, call: quotaAwareCaller(state, cfg, stage) };
   if (stage === 'agent1') return agent1.executeAgent1(input, options);
-  if (stage === 'agent5') return agent5.executeAgent5(input, options);
-  if (stage === 'diagrams') return diagrams.executeDiagramAgents(input, options);
+  if (stage === 'agent5') return agent5.executeAgent5(input, { ...options, referenceCatalog: loadReferenceCatalog(cfg) });
+  if (stage === 'diagrams') return diagrams.executeDiagramAgents(input, { ...options, renderMermaid: text => renderMermaid(cfg, text) });
   if (stage === 'agent4') {
     return agent4.executeAgent4(input, (state.outputs.diagrams && state.outputs.diagrams.data) || {}, loadCatalog(cfg), options);
   }
@@ -271,15 +295,23 @@ async function runStage(state, stage, cfg = {}, feedback) {
   return state;
 }
 
+// Competitive context slide (s12): built from the market study, no LLM call. Given to mergeDeck like an
+// agent's slides, so it is ordered and gets its slide id with the others (adding it after the ids were
+// mapped once crashed the review step)
+function competitionOutput(state) {
+  const tender = (state.input && state.input.tender) || {};
+  const slide = competitiveLib.buildCompetitiveSlide(state.input || {}, tender.language === 'en' ? 'en' : 'fr');
+  return { ok: true, slides: slide ? [slide] : [], warnings: [] };
+}
+
 function mergeState(state, cfg) {
   const o = state.outputs;
   const template = cfg.qrUrlTemplate || '';
   const merged = mergeDeck({
-    agentOutputs: { agent1: forMerge(o.agent1), agent5: forMerge(o.agent5), diagrams: forMerge(o.diagrams), agent4: forMerge(o.agent4) },
+    agentOutputs: { agent1: forMerge(o.agent1), agent5: forMerge(o.agent5), diagrams: forMerge(o.diagrams), agent4: forMerge(o.agent4),
+      competition: competitionOutput(state) },
     input: state.input, runId: state.runId, qr_url: template.includes('{deckId}') ? '' : template
   });
-  
-  // No competitive positioning slide (removed for all decks)
 
   const idByIndex = {};
   Object.entries(merged.metadata.slideIdMap).forEach(([id, i]) => { idByIndex[i] = id; });
@@ -557,5 +589,5 @@ async function regenerate(request, cfg = {}) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { STAGES, STAGE_OF_SLIDE, prepare, runStage, finalize, runAll, regenerate, fixtureName, summarizeUsage };
+  module.exports = { STAGES, STAGE_OF_SLIDE, prepare, runStage, finalize, runAll, regenerate, fixtureName, loadCatalog, summarizeUsage };
 }

@@ -11,18 +11,25 @@
 const { selectReferences } = require('./rank.js');
 const { getAllowedNumbers, getAllowedNames, checkNumbers, checkNames, checkClaims, checkPlaceholders, scrubText } = require('./checks.js');
 const { buildSystemPrompt, wrapTenderData, withFeedback, makeCaller, runAgentLoop } = require('./llm.js');
+const { checkWritten, languageLine } = require('./lang.js');
+const { catalogReferences } = require('./references.js');
 
 /**
  * Builds ready facts for Agent 5 from input
  * @param {object} input - Normalized input
  * @returns {object} - Ready facts for the LLM
  */
-function buildReadyFacts(input) {
+function buildReadyFacts(input, catalog) {
   const match = input.match || {};
   const tender = input.tender || {};
   
-  // Select top references using ranking algorithm
-  const topReferences = selectReferences(input);
+  // Select top references using ranking algorithm; none in the evidence: OliveSoft's real projects of the
+  // same technologies, then of the same department (only when the RAG fit is 80 % or more)
+  let topReferences = selectReferences(input);
+  if (!topReferences.length && catalog) {
+    const text = [...(tender.requirements || []), tender.raw_text_excerpt || '', tender.title || ''].join('\n');
+    topReferences = catalogReferences(catalog, text, match.fit);
+  }
   
   // Extract numbers and names that will be allowed
   const certCount = match.certifications?.matching || 0;
@@ -57,7 +64,9 @@ function buildReadyFacts(input) {
         client: p.client,
         year: p.year,
         result: p.result,
-        stack: p.stack || []
+        stack: p.stack || [],
+        basis: p.basis || 'evidence',
+        department: p.department || null
       }))
     },
     
@@ -186,7 +195,12 @@ function executeAgent5(input, options = {}) {
   const { mode = 'mock', fixtures = {} } = options;
   
   // Build ready facts
-  const readyFacts = buildReadyFacts(input);
+  const readyFacts = buildReadyFacts(input, options.referenceCatalog);
+  // references taken from the catalog are real project records: their facts (result, client, year) are allowed
+  // in the agent's text like those of the evidence
+  if (readyFacts.projects.top.some(p => p.basis !== 'evidence')) {
+    input = { ...input, match: { ...input.match, similar_projects: readyFacts.projects.top } };
+  }
   
   if (mode === 'mock') {
     // Return fixture for this input
@@ -270,7 +284,11 @@ function buildAgent5Slides(json, input, readyFacts) {
   const cards = readyFacts.projects.top.slice(0, 3).map(p => {
     const written = refs.find(r => r && r.name === p.name);
     // The card title is the exact project name (code); the text falls back to the input result.
-    return { title: p.name, text: (written && written.text) || p.result || '[TO FILL: description du projet]' };
+    const text = (written && written.text) || p.result || '[TO FILL: description du projet]';
+    // a project of the department, not of the tender's technologies: said on the card
+    const dept = p.basis === 'department'
+      ? (fr ? ` (Projet du pôle ${p.department}, technologies différentes.)` : ` (${p.department} department project, other technologies.)`) : '';
+    return { title: p.name, text: text + dept };
   });
 
   const certs = readyFacts.certifications.list;
@@ -309,7 +327,7 @@ async function executeAgent5Real(input, readyFacts, options = {}) {
   const call = makeCaller(options);
   const system = buildSystemPrompt(AGENT5_PROMPT);
   const facts = { ...readyFacts, teamTable: undefined };
-  const user = `Write the credibility text for this tender.\n${wrapTenderData({ tender: input.tender, why_us: readyFacts.whyUs, ready_facts: facts })}`;
+  const user = `Write the credibility text for this tender.\n${languageLine(readyFacts.language)}\n${wrapTenderData({ tender: input.tender, why_us: readyFacts.whyUs, ready_facts: facts })}`;
 
   const loop = await runAgentLoop({
     call,
@@ -321,6 +339,10 @@ async function executeAgent5Real(input, readyFacts, options = {}) {
       (json.references || []).forEach((r, i) => {
         if (r && !names.includes(r.name)) v.push(`references[${i}].name "${r && r.name}" must be one of: ${names.join(' | ')}`);
       });
+      // the sentences the LLM wrote must be in the deck's language, without input field names
+      const list = (k) => (Array.isArray(json[k]) ? json[k] : []).map((t, i) => [`${k}[${i}]`, t]);
+      v.push(...checkWritten([...list('differentiators'), ...list('governance'), ...list('support'),
+        ...(json.references || []).map((r, i) => [`references[${i}].text`, r && r.text])], readyFacts.language));
       return v;
     }
   });

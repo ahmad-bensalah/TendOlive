@@ -25,12 +25,16 @@ describe('generateArchitectureMermaid', () => {
       ]
     };
     
-    const mermaid = generateArchitectureMermaid(structure);
+    structure.nodes[1].group = 'data';
+    const mermaid = generateArchitectureMermaid(structure, { primary: '#1F4E79' }, 'fr');
     
-    assert.ok(mermaid.includes('graph LR'));
-    assert.ok(mermaid.includes('api["API Gateway"]'));
-    assert.ok(mermaid.includes('db["Database"]'));
-    assert.ok(mermaid.includes('api -->|"queries"| db'));
+    // one band per layer, the database drawn as a cylinder, boxes in shades of the theme colour
+    assert.ok(mermaid.startsWith('flowchart LR'));
+    assert.ok(mermaid.includes('subgraph g_backend["Backend"]') && mermaid.includes('subgraph g_data["Données"]'));
+    assert.ok(mermaid.includes('n_api["API Gateway"]'));
+    assert.ok(mermaid.includes('n_db[("Database")]'));
+    assert.ok(mermaid.includes('n_api -->|"queries"| n_db'));
+    assert.ok(mermaid.includes('classDef c_backend fill:#1f4e79'));
   });
   
   test('should handle empty structure', () => {
@@ -45,7 +49,7 @@ describe('generateArchitectureMermaid', () => {
     };
     
     const mermaid = generateArchitectureMermaid(structure);
-    assert.ok(mermaid.includes('api_gateway'));
+    assert.ok(mermaid.includes('n_api_gateway'));
     assert.ok(!mermaid.includes('api-gateway'));
   });
 });
@@ -289,5 +293,57 @@ describe('executeDiagramAgents', () => {
     assert.strictEqual(result.ok, true);
     assert.ok(result.diagrams.length > 0);
     assert.ok(result.warnings.some(w => w.includes('no fixture')));
+  });
+});
+
+test('plan staffed by the project manager alone is sent back when the team has build roles', () => {
+  const { validatePlanOutput } = require('../lib/diagrams.js');
+  // as in deck 24e626ee (2026-10-30): "Développement des pipelines — Chef de projet (1)"
+  const risks = [1, 2, 3].map(i => ({ risk: `r${i}`, impact: 'low', mitigation: 'm' }));
+  const pmOnly = { plan: ['Cadrage', 'Pipelines', 'Tableaux de bord', 'Recette'].map(phase => ({ phase, weeks: 4, roles: [{ role: 'pm', people: 1 }] })), risks };
+  const facts = { teamProfiles: [{ role: 'Backend', count: 1 }, { role: 'PM', count: 1 }] };
+  assert.ok(validatePlanOutput(pmOnly, facts).some(v => /no phase uses a build role: .*backend/.test(v)));
+  const staffed = JSON.parse(JSON.stringify(pmOnly));
+  staffed.plan[1].roles.push({ role: 'backend', people: 1 });
+  assert.deepStrictEqual(validatePlanOutput(staffed, facts), []);
+  assert.deepStrictEqual(validatePlanOutput(pmOnly, { teamProfiles: [{ role: 'PM', count: 1 }] }), [], 'a PM-only team is not asked for builders it lacks');
+});
+
+describe('architecture image from Mermaid (options.renderMermaid)', () => {
+  const { executeDiagramAgentsReal } = require('../lib/diagrams.js');
+  const { normalizeInput } = require('../lib/input.js');
+  const input = () => {
+    const { input: i } = normalizeInput(JSON.parse(JSON.stringify(require('../fixtures/inputs/proposal_v2_example.json'))));
+    i.tender.language = 'fr';
+    return i;
+  };
+  const facts = { projectType: 'software', technologies: ['Power BI'], avgDurationMonths: 1, teamProfiles: [] };
+  const arch = { architecture: { nodes: [{ id: 'web', label: 'Portail', group: 'frontend' }, { id: 'db', label: 'Entrepôt', group: 'data' }],
+    edges: [{ from: 'web', to: 'db', label: 'lit' }] }, components: ['Portail web', 'Entrepôt de données'] };
+  const plan = { plan: ['Cadrage', 'Build', 'Recette', 'Déploiement'].map(phase => ({ phase, weeks: 2, roles: [] })),
+    risks: [1, 2, 3].map(i => ({ risk: `Risque ${i}`, impact: 'low', mitigation: 'Suivi hebdomadaire' })) };
+  const call = async req => ({ ok: true, json: /architecture for this tender/.test(req.user) ? arch : plan,
+    usage: { promptTokens: 1, completionTokens: 1 }, rateLimitWaits: 0, model: 'fake' });
+  const archImage = res => Buffer.from(res.diagrams.find(d => d.id === 'architecture').src.split(',')[1], 'base64').toString();
+
+  test('the slide shows the Mermaid drawing, and keeps the Mermaid source', async () => {
+    let seen = null;
+    const res = await executeDiagramAgentsReal(input(), facts, { call, maxAttempts: 1,
+      renderMermaid: async text => { seen = text; return '<svg xmlns="http://www.w3.org/2000/svg"><g>MERMAID</g></svg>'; } });
+    assert.match(seen, /^flowchart LR/);
+    assert.match(archImage(res), /MERMAID/);
+    assert.strictEqual(res.diagrams.find(d => d.id === 'architecture').sources.mermaid, seen);
+  });
+
+  test('renderer down: our own SVG, with a warning', async () => {
+    const res = await executeDiagramAgentsReal(input(), facts, { call, maxAttempts: 1, renderMermaid: async () => { throw new Error('HTTP 502'); } });
+    assert.doesNotMatch(archImage(res), /MERMAID/);
+    assert.ok(res.warnings.some(w => /rendu Mermaid indisponible \(HTTP 502\)/.test(w)));
+  });
+
+  test('an SVG with a script is rejected by the security check', async () => {
+    const res = await executeDiagramAgentsReal(input(), facts, { call, maxAttempts: 1,
+      renderMermaid: async () => '<svg><script>alert(1)</script></svg>' });
+    assert.ok(res.warnings.some(w => /rejeté par le contrôle de sécurité : Contains <script> tag/.test(w)));
   });
 });

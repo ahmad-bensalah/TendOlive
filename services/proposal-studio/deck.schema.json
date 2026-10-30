@@ -244,6 +244,10 @@
                       },
                       "caption": {
                         "type": "string"
+                      },
+                      "wide": {
+                        "type": "boolean",
+                        "description": "A wide diagram: shown across the slide, other blocks below it"
                       }
                     }
                   }
