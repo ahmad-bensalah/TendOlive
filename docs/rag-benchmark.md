@@ -269,10 +269,8 @@ Set 1: [results.md](../services/rag/benchmark/independent/results.md). Remaining
 automation" covered instead of partial (a CV lists Marketing Cloud), "evolutionary maintenance" and "hébergement du
 système billettique" partial instead of missing (reranker on a near CV), "optimisation de l'architecture" missing.
 
-**The 80 % is not yet an independent result** (the fixes were made using this set). **Set 2**
-([set2/](../services/rag/benchmark/independent/set2/), 4 new BOAMP tenders, 16 lines, collected and draft-labelled after
-the fixes, before any run) measures them once its labels are checked:
-`python -m benchmark.independent.evaluate --set set2`.
+**The 80 % is not yet an independent result** (the fixes were made using this set); a second check on new tenders is
+ongoing. `evaluate.py --set <folder>` runs another set laid out like this one.
 
 Reproduce: `cd services/rag && python -m benchmark.independent.evaluate` (inside the rag
 container: `docker compose run --rm --no-deps -v "$PWD/services/rag/benchmark/independent:/app/rag/benchmark/independent" rag python -m benchmark.independent.evaluate`, the mount keeping the outputs, after

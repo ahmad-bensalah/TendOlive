@@ -252,7 +252,7 @@ Items are those of the CSTAM 3.0 challenge book (OliveSoft challenge).
   données, analyse d'images, assistant conversationnel) raised it from 30 / 39. The retrieval benchmark (nDCG@5 0.90,
   set precision 0.95 / recall 0.73) and the CV checks (40 / 42) are unchanged. The 39 lines guided these changes, so
   the gain is not independent evidence. On 6 real BOAMP tenders outside the development set (20 AI-labelled lines) the matching
-  gets 16/20 (80 %); the vocabulary fixes were made using that set, and a second set is being labelled: [rag-benchmark.md §11](rag-benchmark.md#11-independent-evaluation-unseen-tenders).
+  gets 16/20 (80 %); the vocabulary fixes were made using that set; a second check on new tenders is ongoing: [rag-benchmark.md §11](rag-benchmark.md#11-independent-evaluation-unseen-tenders).
   Set recall 0.73 is mostly the 3-document cap per requirement (0.92 within the cap, French 0.96): [§12](rag-benchmark.md#12-recall-analysis-development-set-only).
 - **Small local model as judge.** With `qwen3:4b-instruct`, about 1 fit decision in 8 was doubtful in earlier real runs;
   a stronger model for Main is advisable for production.

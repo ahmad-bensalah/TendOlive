@@ -322,8 +322,7 @@ docker compose run --rm --no-deps rag python -m pytest \
   sets, not a held-out set.
 - **Unseen tenders: 80 % (16/20).** On 6 real BOAMP tenders outside the development set (20 AI-labelled lines, quotes
   checked against the documents) the matching gets 16/20 correct statuses, with the development scores unchanged. The
-  service-vocabulary fixes were made using this set, so a second set (16 new lines) is being labelled for an independent
-  check ([rag-benchmark.md §11](docs/rag-benchmark.md#11-independent-evaluation-unseen-tenders)).
+  service-vocabulary fixes were made using this set; a second check on new tenders is ongoing ([rag-benchmark.md §11](docs/rag-benchmark.md#11-independent-evaluation-unseen-tenders)).
 - **Matching misses.** 3 of the 39 real tender lines still get the wrong status (a financial-capacity document claimed
   partial, a long French video-analysis line and a "French and Arabic" line under-claimed). The 39 lines are the set the
   rules were tuned on, so 36/39 is not independent evidence.
