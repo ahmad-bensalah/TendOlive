@@ -3,6 +3,7 @@
 Document uploads are disabled. CVs and predefined Demo records are read-only.
 The local service uses explicit Company/Demo retrieval contexts and a read/write lock.
 """
+import base64
 import json
 import os
 import re
@@ -10,6 +11,7 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
 import uuid
 from contextlib import contextmanager
 from typing import Literal
@@ -207,12 +209,87 @@ def document(doc_id: str, data_mode: DataMode = "company"):
 
 @router.post("/api/documents")
 def upload():
-    raise HTTPException(410, "Document uploads have been replaced by guided record forms. Use /api/records. CVs are read-only.")
+    raise HTTPException(410, "Document uploads have been replaced by guided record forms. Use /api/records, or POST /api/cvs for a CV.")
 
 
 @router.delete("/api/documents/{doc_id}")
 def delete(doc_id: str):
-    raise HTTPException(403, "CVs are read-only. Manage non-CV records through /api/records.")
+    raise HTTPException(403, "CVs cannot be deleted from the app. Manage non-CV records through /api/records.")
+
+
+# ---------------------------------------------------------------- add a CV
+MAX_CV_BYTES = 10 * 1024 * 1024
+CV_REINDEX = {"status": "idle", "file": None, "error": None}
+
+
+class NewCv(BaseModel):
+    name: str = Field(min_length=3, max_length=80)      # the person's name: "Sara Ben Ali"
+    content_base64: str = Field(min_length=10)          # the PDF
+    profile: dict = Field(default_factory=dict)         # the fields checked in the form (cv_extract.MANUAL_FIELDS)
+
+
+class CvFile(BaseModel):
+    content_base64: str = Field(min_length=10)
+
+
+def _pdf_bytes(content_base64: str) -> bytes:
+    try:
+        pdf = base64.b64decode(content_base64, validate=True)
+    except Exception:
+        raise HTTPException(422, "The file is not valid base64")
+    if not pdf.startswith(b"%PDF-"):
+        raise HTTPException(422, "Only PDF CVs are accepted")
+    if len(pdf) > MAX_CV_BYTES:
+        raise HTTPException(413, "The PDF is larger than 10 MB")
+    return pdf
+
+
+@router.post("/api/cvs/extract")
+def extract_cv(cv: CvFile):
+    """The CV's facts read section by section (cv_extract.py), to fill the Add CV form; ok false: fill it by hand."""
+    from . import cv_extract
+    return cv_extract.extract(_pdf_bytes(cv.content_base64))
+
+
+def cv_file_name(name: str, existing: list[str]) -> str:
+    """The next "NN_First_Last.pdf" of knowledge-base/cvs (the CV_NN prefix of the document ids follows the number)."""
+    plain = "".join(c for c in unicodedata.normalize("NFKD", name) if not unicodedata.combining(c))
+    words = re.findall(r"[A-Za-z0-9]+", plain)
+    if not words:
+        raise HTTPException(422, "The name needs letters")
+    numbers = [int(m.group(1)) for f in existing if (m := re.match(r"(\d+)_", f))]
+    return f"{(max(numbers) + 1 if numbers else 1):02d}_{'_'.join(w.capitalize() for w in words)}.pdf"
+
+
+def _reindex_after_cv(file_name: str):
+    CV_REINDEX.update(status="indexing", file=file_name, error=None)
+    try:
+        for mode in ("company", "demo"):        # every mode reads the CVs
+            reindex(mode)
+        CV_REINDEX["status"] = "done"
+    except Exception as e:
+        CV_REINDEX.update(status="failed", error=f"{type(e).__name__}: {e}")
+
+
+@router.post("/api/cvs", status_code=202)
+def add_cv(cv: NewCv):
+    """Save a PDF CV in knowledge-base/cvs and rebuild the indexes in the background (GET /api/cvs/status)."""
+    if CV_REINDEX["status"] == "indexing":
+        raise HTTPException(409, "A CV is already being indexed. Wait until it is done.")
+    from . import cv_extract
+    pdf = _pdf_bytes(cv.content_base64)
+    config.CV_DIR.mkdir(parents=True, exist_ok=True)
+    file_name = cv_file_name(cv.name, [p.name for p in config.CV_DIR.glob("*.pdf")])
+    (config.CV_DIR / file_name).write_bytes(pdf)
+    cv_extract.save_manual(config.CV_DIR / file_name, {**cv.profile, "name": cv.name})
+    CV_REINDEX.update(status="indexing", file=file_name, error=None)
+    threading.Thread(target=_reindex_after_cv, args=(file_name,), daemon=True).start()
+    return {"file": file_name, "status": "indexing"}
+
+
+@router.get("/api/cvs/status")
+def cv_status():
+    return CV_REINDEX
 
 
 class SaveRecord(records.RecordInput):

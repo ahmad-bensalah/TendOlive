@@ -21,7 +21,8 @@ bind-mounted at `/app/data`.
 | [rag/index.py](rag/index.py), [rag/loader.py](rag/loader.py), [rag/cvparse.py](rag/cvparse.py) | Chroma index, embeddings, reranker scores; loading CV PDFs and JSON records |
 | [rag/team.py](rag/team.py), [rag/gaps.py](rag/gaps.py) | Team builder and knowledge-gap report |
 | [rag/records.py](rag/records.py), [rag/tenders.py](rag/tenders.py) | Knowledge base records (add / edit from the web app) and the tender store |
-| [benchmark/](benchmark/) | Retrieval set, CV decision checks, real tender lines, and the shipped reference results |
+| [benchmark/](benchmark/) | Retrieval set, CV decision checks, real tender lines, and the shipped reference results; [benchmark/independent/](benchmark/independent/): unseen BOAMP tenders with their labels and evaluation script |
+| [rag/cv_extract.py](rag/cv_extract.py) | The CV extractor of the web app's "Add CV" form (`POST /api/cvs/extract`) |
 
 ## Configuration
 

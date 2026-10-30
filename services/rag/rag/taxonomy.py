@@ -34,7 +34,9 @@ SKILLS = {
     "react native": ["react native"],
     "power bi": ["power bi", "powerbi"],
     "airflow": ["airflow"],
-    "dashboard": ["dashboard", "dashboards", "tableau de bord", "tableaux de bord"],
+    # "restitution" is French tender wording for reporting (reports, dashboards)
+    "dashboard": ["dashboard", "dashboards", "tableau de bord", "tableaux de bord", "reporting",
+                  "restitution", "restitutions", "data restitution", "data restitutions"],
     "llm": ["llm", "llms", "large language model"],
     "rag": ["rag", "retrieval augmented generation", "retrieval-augmented generation"],
     "machine learning": ["machine learning", "apprentissage automatique", "ml"],
@@ -51,7 +53,9 @@ SKILLS = {
     "training": ["training", "formation", "formations", "trainer", "formateur"],
     # data engineering and BI (added for the sample OliveSoft CVs)
     "sql": ["sql", "t-sql", "tsql", "pl/sql", "sql server"],
-    "etl": ["etl", "elt", "etl/elt", "data integration", "integration de donnees"],
+    "etl": ["etl", "elt", "etl/elt", "data integration", "integration de donnees", "data processing",
+            "traitement de donnees", "traitement des donnees", "data pipeline", "data pipelines",
+            "pipeline de donnees", "pipelines de donnees"],
     "talend": ["talend"],
     "ssis": ["ssis"],
     "azure data factory": ["azure data factory", "adf"],
@@ -122,9 +126,52 @@ SKILLS = {
     "dataform": ["dataform"],
     "deep learning": ["deep learning"],
     "nlp": ["nlp", "natural language processing"],
-    "computer vision": ["computer vision"],
+    "computer vision": ["computer vision", "vision par ordinateur", "image analysis", "analyse d'images",
+                        "analyse d'image", "image recognition", "reconnaissance d'images"],
     "generative ai": ["generative ai", "genai", "gen ai", "ia generative"],
-    "chatbot": ["chatbot", "chatbots", "conversational agent"],
+    "chatbot": ["chatbot", "chatbots", "conversational agent", "agent conversationnel", "assistant conversationnel",
+                "ai assistant", "assistant ia", "virtual assistant", "assistant virtuel"],
+    # IT services named in French public tenders (independent BOAMP set, 2026-10-30): service phrases, not products.
+    # Each alias names the service itself; a generic word alone ("maintenance", "security", "hosting") is never one,
+    # so "predictive maintenance" (machine learning) is not application maintenance.
+    "crm": ["crm", "customer relationship management", "gestion de la relation client", "relation client"],
+    "marketing automation": ["marketing automation", "automatisation marketing", "automatisation du marketing",
+                             "marketing cloud", "pardot", "account engagement"],
+    "application maintenance": ["tierce maintenance applicative", "maintenance applicative", "tma",
+                                "application maintenance", "applications maintenance", "maintenance corrective",
+                                "maintenance evolutive", "maintenance preventive", "maintenance adaptative",
+                                "corrective maintenance", "evolutionary maintenance", "evolutive maintenance",
+                                "adaptive maintenance", "application support", "support applicatif"],
+    "acceptance testing": ["recette", "assistance a la recette", "uat", "user acceptance testing", "user acceptance test",
+                           "acceptance testing", "acceptance tests", "tests d'acceptation", "recette fonctionnelle"],
+    # no "web development" skill: in "Python web development" the technology is the need and "web" the context the
+    # reranker checks (tests/test_review_fixes.py)
+    "managed hosting": ["infogerance", "managed services", "managed hosting", "hebergement", "web hosting",
+                        "hosting services", "exploitation et hebergement", "run and hosting"],
+    "information security": ["information security", "securite des systemes d'information", "securite du si",
+                             "securite informatique", "cybersecurity", "cyber security", "cybersecurite",
+                             "securisation des infrastructures", "securisation", "ssi"],
+    "devsecops": ["devsecops", "security scanning", "vulnerability scanning", "trivy", "checkov"],
+    "symfony": ["symfony"],
+    "typo3": ["typo3"],
+    "codeigniter": ["codeigniter"],
+    "outsystems": ["outsystems"],
+    "low-code": ["low code", "low-code", "no code", "no-code", "mendix"],
+}
+
+# A requirement naming the key skill is PARTIAL (never covered) for a document holding one of these related skills:
+# an equivalent technology (labelling policy of benchmark/real_tenders.json and benchmark/independent). Requirements
+# only: a document is never said to hold the key skill.
+RELATED_SKILLS = {
+    "symfony": ["php", "laravel", "codeigniter"],
+    "typo3": ["php", "symfony"],
+    "laravel": ["php", "symfony", "codeigniter"],
+    "outsystems": ["low-code", "power platform"],
+    "low-code": ["power platform", "outsystems"],
+    "information security": ["devsecops", "iso 27001"],
+    "managed hosting": ["kubernetes", "docker", "monitoring"],
+    "marketing automation": ["salesforce", "crm"],
+    "application maintenance": ["monitoring"],
 }
 
 # A document that has the key skill also has these (someone who uses Talend does ETL).
@@ -138,6 +185,8 @@ IMPLIES = {
     "microsoft fabric": ["azure"],
     "terraform": ["infrastructure as code"], "ansible": ["infrastructure as code"], "helm": ["kubernetes"],
     "jenkins": ["ci/cd"], "github actions": ["ci/cd"], "azure devops": ["ci/cd", "azure"],
+    "salesforce": ["crm"], "symfony": ["php"], "laravel": ["php"], "codeigniter": ["php"], "typo3": ["php"],
+    "outsystems": ["low-code"], "power platform": ["low-code"], "marketing automation": ["crm"],
     "power bi": ["dashboard"], "tableau": ["dashboard"], "looker": ["dashboard"], "qlik": ["dashboard"],
     "mulesoft": ["etl"], "boomi": ["etl"], "workato": ["etl"],
     "vertex ai": ["gcp", "machine learning"], "azure machine learning": ["azure", "machine learning"],
@@ -240,6 +289,12 @@ EQUIVALENT_CERTS = {
     "Certified Scrum Product Owner (CSPO)": ["Professional Scrum Product Owner (PSPO)", "Product Owner (PSPO/CSPO)"],
 }
 
+# A role nobody holds by title can still be partly covered by someone with its core skill (a business
+# analyst who did UX/UI design in Figma for "1 UX/UI designer"): never covered, only partial.
+ROLE_SKILLS = {
+    "designer": ["ux/ui design"],
+}
+
 ROLES = {
     "developer": ["developer", "developers", "developpeur", "developpeurs", "full-stack", "backend engineer", "front-end developer"],
     "project manager": ["project manager", "project managers", "chef de projet", "chefs de projet", "program manager"],
@@ -321,6 +376,12 @@ informatique informatiques it software logiciel logiciels tool tools outil outil
 acquisition supply fourniture implementation mise place deploiement deployment
 pipeline pipelines materiel materiels hardware equipment equipments equipement equipements
 microsoft google amazon apache
+contractor contractors bidder bidders candidate candidates tenderer tenderers supplier suppliers provider providers vendor vendors
+titulaire titulaires candidat candidats soumissionnaire soumissionnaires prestataire prestataires
+justify justifies demonstrate demonstrates prove proves evidence attest attests
+justifier justifie justifiant demontrer demontre prouver attester doit doivent
+sous parc applicatif applicative applicatifs applicatives technique techniques logicielle logicielles maintenance
+assistance accompagnement prestation prestations
 """.split())
 
 # Words that only say what part of a named technology is meant ("Angular interface", "REST API exposure",

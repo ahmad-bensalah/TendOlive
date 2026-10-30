@@ -180,4 +180,8 @@ def build_profile(doc) -> dict:
         p["extractor"] = "rules+llm"
     else:
         p["extractor"] = "rules"
+    if doc.doc_type == "cv" and doc.path:
+        # what the person confirmed in the web app's Add CV form (NN_First_Last.profile.json next to the PDF) wins
+        from .cv_extract import apply_manual, load_manual
+        p = apply_manual(p, load_manual(doc.path))
     return p

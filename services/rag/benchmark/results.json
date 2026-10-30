@@ -1244,7 +1244,7 @@
           "expect": "found",
           "got": "covered",
           "method": "rules",
-          "found": 11,
+          "found": 13,
           "wrong_docs": [],
           "pass": true,
           "why": "Talend, SSIS, NiFi, Azure Data Factory... are ETL tools even when 'ETL' is not written"
@@ -1253,7 +1253,7 @@
           "q": "Salesforce CRM",
           "expect": "found",
           "got": "covered",
-          "method": "rules+reranker",
+          "method": "rules",
           "found": 3,
           "wrong_docs": [],
           "pass": true,
@@ -1395,14 +1395,14 @@
   },
   "meta": {
     "corpus": "authoritative_cv_only",
-    "cv_source": "C:\\Users\\yassin\\Desktop\\Workspace\\win2win\\CSTAM v2\\CSTAM\\data\\cvs",
+    "cv_source": "/app/data/cvs",
     "documents": 19,
     "corpus_sha256": "4e8fbb1f0d215cd395023ca9ef34d700c716a3b06235e837d11644f1005de70a",
     "labels_sha256": "68b5da19eb38a8921b3f2e99d4b9c47254a5bc83aefb9cebeeb0f45e5e425753",
     "real_cv_tests": 42,
     "embedding_model": "intfloat/multilingual-e5-small",
     "reranker": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
-    "finished_at": "2026-10-20T09:57:37+01:00",
+    "finished_at": "2026-10-30T21:01:10+01:00",
     "quick": false
   },
   "retrieval": {
@@ -1425,20 +1425,20 @@
     },
     "systems": {
       "BM25 only": {
-        "p@3": 0.794,
-        "r@5": 0.653,
-        "mrr": 0.988,
-        "ndcg@5": 0.904,
-        "hit@1": 0.976,
+        "p@3": 0.786,
+        "r@5": 0.648,
+        "mrr": 0.976,
+        "ndcg@5": 0.893,
+        "hit@1": 0.952,
         "queries": 42,
-        "latency_ms_median": 12.5,
+        "latency_ms_median": 13.2,
         "by_category": {
           "technical": {
-            "p@3": 0.889,
-            "r@5": 0.543,
-            "mrr": 0.979,
-            "ndcg@5": 0.884,
-            "hit@1": 0.958,
+            "p@3": 0.875,
+            "r@5": 0.538,
+            "mrr": 0.958,
+            "ndcg@5": 0.867,
+            "hit@1": 0.917,
             "queries": 24
           },
           "team": {
@@ -1451,27 +1451,27 @@
           },
           "experience": {
             "p@3": 0.722,
-            "r@5": 0.598,
+            "r@5": 0.579,
             "mrr": 1.0,
-            "ndcg@5": 0.864,
+            "ndcg@5": 0.856,
             "hit@1": 1.0,
             "queries": 6
           }
         },
         "by_language": {
           "en": {
-            "p@3": 0.796,
-            "r@5": 0.692,
-            "mrr": 1.0,
-            "ndcg@5": 0.918,
-            "hit@1": 1.0,
+            "p@3": 0.785,
+            "r@5": 0.685,
+            "mrr": 0.984,
+            "ndcg@5": 0.901,
+            "hit@1": 0.968,
             "queries": 31
           },
           "fr": {
             "p@3": 0.788,
             "r@5": 0.544,
             "mrr": 0.955,
-            "ndcg@5": 0.865,
+            "ndcg@5": 0.873,
             "hit@1": 0.909,
             "queries": 11
           }
@@ -1484,7 +1484,7 @@
         "ndcg@5": 0.834,
         "hit@1": 0.905,
         "queries": 42,
-        "latency_ms_median": 33.8,
+        "latency_ms_median": 24.1,
         "by_category": {
           "technical": {
             "p@3": 0.889,
@@ -1537,7 +1537,7 @@
         "ndcg@5": 0.77,
         "hit@1": 0.833,
         "queries": 42,
-        "latency_ms_median": 20.1,
+        "latency_ms_median": 14.5,
         "by_category": {
           "technical": {
             "p@3": 0.792,
@@ -1585,18 +1585,18 @@
       },
       "Hybrid (BM25 + E5)": {
         "p@3": 0.81,
-        "r@5": 0.657,
+        "r@5": 0.655,
         "mrr": 1.0,
-        "ndcg@5": 0.906,
+        "ndcg@5": 0.902,
         "hit@1": 1.0,
         "queries": 42,
-        "latency_ms_median": 36.3,
+        "latency_ms_median": 65.5,
         "by_category": {
           "technical": {
             "p@3": 0.931,
-            "r@5": 0.54,
+            "r@5": 0.535,
             "mrr": 1.0,
-            "ndcg@5": 0.904,
+            "ndcg@5": 0.897,
             "hit@1": 1.0,
             "queries": 24
           },
@@ -1622,34 +1622,34 @@
             "p@3": 0.796,
             "r@5": 0.69,
             "mrr": 1.0,
-            "ndcg@5": 0.906,
+            "ndcg@5": 0.905,
             "hit@1": 1.0,
             "queries": 31
           },
           "fr": {
             "p@3": 0.848,
-            "r@5": 0.567,
+            "r@5": 0.558,
             "mrr": 1.0,
-            "ndcg@5": 0.904,
+            "ndcg@5": 0.891,
             "hit@1": 1.0,
             "queries": 11
           }
         }
       },
       "Hybrid + reranker": {
-        "p@3": 0.857,
-        "r@5": 0.669,
+        "p@3": 0.865,
+        "r@5": 0.672,
         "mrr": 1.0,
-        "ndcg@5": 0.913,
+        "ndcg@5": 0.917,
         "hit@1": 1.0,
         "queries": 42,
-        "latency_ms_median": 825.4,
+        "latency_ms_median": 821.9,
         "by_category": {
           "technical": {
-            "p@3": 0.917,
-            "r@5": 0.523,
+            "p@3": 0.931,
+            "r@5": 0.527,
             "mrr": 1.0,
-            "ndcg@5": 0.902,
+            "ndcg@5": 0.908,
             "hit@1": 1.0,
             "queries": 24
           },
@@ -1680,10 +1680,10 @@
             "queries": 31
           },
           "fr": {
-            "p@3": 0.848,
-            "r@5": 0.524,
+            "p@3": 0.879,
+            "r@5": 0.533,
             "mrr": 1.0,
-            "ndcg@5": 0.84,
+            "ndcg@5": 0.854,
             "hit@1": 1.0,
             "queries": 11
           }
@@ -1691,23 +1691,23 @@
       },
       "Final (rules + reranker)": {
         "p@3": 0.81,
-        "r@5": 0.616,
+        "r@5": 0.621,
         "mrr": 1.0,
-        "ndcg@5": 0.901,
+        "ndcg@5": 0.909,
         "hit@1": 1.0,
         "set_precision": 0.948,
-        "set_recall": 0.727,
+        "set_recall": 0.756,
         "queries": 42,
-        "latency_ms_median": 237.3,
+        "latency_ms_median": 314.4,
         "by_category": {
           "technical": {
             "p@3": 0.944,
-            "r@5": 0.536,
+            "r@5": 0.549,
             "mrr": 1.0,
-            "ndcg@5": 0.904,
+            "ndcg@5": 0.921,
             "hit@1": 1.0,
             "set_precision": 0.963,
-            "set_recall": 0.717,
+            "set_recall": 0.771,
             "queries": 24
           },
           "team": {
@@ -1722,34 +1722,34 @@
           },
           "experience": {
             "p@3": 0.722,
-            "r@5": 0.607,
+            "r@5": 0.588,
             "mrr": 1.0,
-            "ndcg@5": 0.892,
+            "ndcg@5": 0.884,
             "hit@1": 1.0,
             "set_precision": 0.883,
-            "set_recall": 0.607,
+            "set_recall": 0.588,
             "queries": 6
           }
         },
         "by_language": {
           "en": {
             "p@3": 0.785,
-            "r@5": 0.644,
+            "r@5": 0.643,
             "mrr": 1.0,
-            "ndcg@5": 0.904,
+            "ndcg@5": 0.907,
             "hit@1": 1.0,
             "set_precision": 0.944,
-            "set_recall": 0.744,
+            "set_recall": 0.76,
             "queries": 31
           },
           "fr": {
             "p@3": 0.879,
-            "r@5": 0.539,
+            "r@5": 0.557,
             "mrr": 1.0,
-            "ndcg@5": 0.89,
+            "ndcg@5": 0.916,
             "hit@1": 1.0,
             "set_precision": 0.959,
-            "set_recall": 0.681,
+            "set_recall": 0.744,
             "queries": 11
           }
         },
@@ -1779,8 +1779,8 @@
             "hit@1": 1.0,
             "top3": [
               "olivesoft_Stack_Data_Integration",
-              "olivesoft_Tool_Talend_CSV_JSON_Component",
-              "olivesoft_Project_BoondManager_Salesforce_Migration"
+              "olivesoft_Project_Talend_ADF_Migration",
+              "CV_13_Isabella_Ross.pdf"
             ]
           },
           "Dense E5-small": {
@@ -1814,9 +1814,9 @@
             "ndcg@5": 1.0,
             "hit@1": 1.0,
             "top3": [
+              "olivesoft_Project_Talend_ADF_Migration",
               "olivesoft_Stack_Data_Integration",
-              "olivesoft_Tool_Talend_CSV_JSON_Component",
-              "olivesoft_Project_Talend_ADF_Migration"
+              "olivesoft_Tool_Talend_CSV_JSON_Component"
             ]
           },
           "Hybrid + reranker": {
@@ -1841,9 +1841,9 @@
             "set_recall": 1.0,
             "returned": 19,
             "top3": [
+              "olivesoft_Project_Talend_ADF_Migration",
               "olivesoft_Stack_Data_Integration",
-              "olivesoft_Tool_Talend_CSV_JSON_Component",
-              "olivesoft_Project_Talend_ADF_Migration"
+              "olivesoft_Tool_Talend_CSV_JSON_Component"
             ]
           }
         }
@@ -1864,8 +1864,8 @@
             "hit@1": 1.0,
             "top3": [
               "olivesoft_Stack_Data_Integration",
-              "olivesoft_Tool_Talend_CSV_JSON_Component",
-              "olivesoft_Project_Jacquemus_OMS_Talend"
+              "olivesoft_Project_Talend_ADF_Migration",
+              "CV_19_Owen_Parker.pdf"
             ]
           },
           "Dense E5-small": {
@@ -1899,9 +1899,9 @@
             "ndcg@5": 1.0,
             "hit@1": 1.0,
             "top3": [
-              "olivesoft_Project_Jacquemus_OMS_Talend",
-              "olivesoft_Tool_Talend_CSV_JSON_Component",
-              "olivesoft_Project_Talend_ADF_Migration"
+              "olivesoft_Project_Talend_ADF_Migration",
+              "CV_19_Owen_Parker.pdf",
+              "olivesoft_Project_Jacquemus_OMS_Talend"
             ]
           },
           "Hybrid + reranker": {
@@ -1913,7 +1913,7 @@
             "top3": [
               "CV_19_Owen_Parker.pdf",
               "olivesoft_Project_GCS_Ingestion_App",
-              "olivesoft_Stack_Data_Integration"
+              "olivesoft_Project_Airflow_ADF_Pipelines"
             ]
           },
           "Final (rules + reranker)": {
@@ -1927,7 +1927,7 @@
             "returned": 5,
             "top3": [
               "CV_19_Owen_Parker.pdf",
-              "olivesoft_Stack_Data_Integration",
+              "CV_13_Isabella_Ross.pdf",
               "olivesoft_Project_Jacquemus_OMS_Talend"
             ]
           }
@@ -1942,15 +1942,15 @@
         "relevant": 10,
         "systems": {
           "BM25 only": {
-            "p@3": 1.0,
-            "r@5": 0.5,
-            "mrr": 1.0,
-            "ndcg@5": 0.8869465982421281,
-            "hit@1": 1.0,
+            "p@3": 0.6666666666666666,
+            "r@5": 0.4,
+            "mrr": 0.5,
+            "ndcg@5": 0.4051288831454935,
+            "hit@1": 0.0,
             "top3": [
-              "olivesoft_Tool_Airflow_DAG_Library",
-              "olivesoft_Project_Airflow_ADF_Pipelines",
-              "CV_06_Ethan_Brooks.pdf"
+              "olivesoft_Stack_Data_Integration",
+              "CV_06_Ethan_Brooks.pdf",
+              "olivesoft_Project_Azure_Data_Lake_ETL"
             ]
           },
           "Dense E5-small": {
@@ -1981,24 +1981,24 @@
             "p@3": 1.0,
             "r@5": 0.5,
             "mrr": 1.0,
-            "ndcg@5": 0.8869465982421281,
+            "ndcg@5": 0.8573424901769817,
             "hit@1": 1.0,
             "top3": [
               "olivesoft_Project_Airflow_ADF_Pipelines",
-              "olivesoft_Tool_Airflow_DAG_Library",
-              "CV_06_Ethan_Brooks.pdf"
+              "CV_06_Ethan_Brooks.pdf",
+              "CV_09_Emma_Foster.pdf"
             ]
           },
           "Hybrid + reranker": {
             "p@3": 1.0,
             "r@5": 0.5,
             "mrr": 1.0,
-            "ndcg@5": 0.9026211001048624,
+            "ndcg@5": 0.8869465982421281,
             "hit@1": 1.0,
             "top3": [
               "olivesoft_Project_Airflow_ADF_Pipelines",
               "CV_18_Leila_Morgan.pdf",
-              "CV_09_Emma_Foster.pdf"
+              "CV_06_Ethan_Brooks.pdf"
             ]
           },
           "Final (rules + reranker)": {
@@ -2012,7 +2012,7 @@
             "returned": 5,
             "top3": [
               "olivesoft_Project_Airflow_ADF_Pipelines",
-              "CV_09_Emma_Foster.pdf",
+              "CV_18_Leila_Morgan.pdf",
               "CV_06_Ethan_Brooks.pdf"
             ]
           }
@@ -2120,7 +2120,7 @@
             "top3": [
               "CV_05_Sofia_Nguyen.pdf",
               "olivesoft_Stack_BI_Dashboarding",
-              "CV_13_Isabella_Ross.pdf"
+              "olivesoft_Project_PowerBI_Customer_Segmentation"
             ]
           },
           "Dense E5-small": {
@@ -2459,7 +2459,7 @@
             "hit@1": 1.0,
             "top3": [
               "CV_08_Lucas_Reed.pdf",
-              "olivesoft_Project_ServiceCloud_Portal",
+              "olivesoft_Project_Distributor_Salesforce_CRM",
               "olivesoft_Stack_Salesforce_Ecosystem"
             ]
           },
@@ -2494,8 +2494,8 @@
             "ndcg@5": 1.0,
             "hit@1": 1.0,
             "top3": [
-              "CV_08_Lucas_Reed.pdf",
               "olivesoft_Project_Distributor_Salesforce_CRM",
+              "CV_08_Lucas_Reed.pdf",
               "olivesoft_Project_Luxury_Fashion_SalesCloud"
             ]
           },
@@ -2513,17 +2513,17 @@
           },
           "Final (rules + reranker)": {
             "p@3": 1.0,
-            "r@5": 0.4,
+            "r@5": 0.5,
             "mrr": 1.0,
-            "ndcg@5": 0.8687949224876583,
+            "ndcg@5": 1.0,
             "hit@1": 1.0,
             "set_precision": 1.0,
-            "set_recall": 0.4,
-            "returned": 4,
+            "set_recall": 1.0,
+            "returned": 10,
             "top3": [
-              "CV_08_Lucas_Reed.pdf",
               "olivesoft_Project_Distributor_Salesforce_CRM",
-              "CV_04_Noah_Bennett.pdf"
+              "CV_08_Lucas_Reed.pdf",
+              "olivesoft_Project_Luxury_Fashion_SalesCloud"
             ]
           }
         }
@@ -2540,12 +2540,12 @@
             "p@3": 1.0,
             "r@5": 0.5,
             "mrr": 1.0,
-            "ndcg@5": 0.9125299483251055,
+            "ndcg@5": 1.0,
             "hit@1": 1.0,
             "top3": [
               "CV_08_Lucas_Reed.pdf",
-              "olivesoft_Project_ServiceCloud_Portal",
-              "olivesoft_Stack_Salesforce_Ecosystem"
+              "olivesoft_Stack_Salesforce_Ecosystem",
+              "olivesoft_Project_ServiceCloud_Portal"
             ]
           },
           "Dense E5-small": {
@@ -2574,9 +2574,9 @@
           },
           "Hybrid (BM25 + E5)": {
             "p@3": 1.0,
-            "r@5": 0.5,
+            "r@5": 0.4,
             "mrr": 1.0,
-            "ndcg@5": 1.0,
+            "ndcg@5": 0.8539316501572936,
             "hit@1": 1.0,
             "top3": [
               "CV_08_Lucas_Reed.pdf",
@@ -2585,30 +2585,30 @@
             ]
           },
           "Hybrid + reranker": {
-            "p@3": 0.6666666666666666,
-            "r@5": 0.3,
+            "p@3": 1.0,
+            "r@5": 0.4,
             "mrr": 1.0,
-            "ndcg@5": 0.6992148198508502,
+            "ndcg@5": 0.8539316501572936,
             "hit@1": 1.0,
             "top3": [
               "olivesoft_Project_Distributor_Salesforce_CRM",
               "CV_08_Lucas_Reed.pdf",
-              "olivesoft_Project_Story_Retail_Customer_Intelligence"
+              "CV_04_Noah_Bennett.pdf"
             ]
           },
           "Final (rules + reranker)": {
             "p@3": 1.0,
-            "r@5": 0.3,
+            "r@5": 0.5,
             "mrr": 1.0,
-            "ndcg@5": 0.7227265726449518,
+            "ndcg@5": 1.0,
             "hit@1": 1.0,
             "set_precision": 1.0,
-            "set_recall": 0.3,
-            "returned": 3,
+            "set_recall": 1.0,
+            "returned": 10,
             "top3": [
-              "olivesoft_Project_Distributor_Salesforce_CRM",
               "CV_08_Lucas_Reed.pdf",
-              "olivesoft_Stack_Salesforce_Ecosystem"
+              "olivesoft_Project_Distributor_Salesforce_CRM",
+              "olivesoft_Project_Salesforce_DataCloud_Loyalty"
             ]
           }
         }
@@ -3055,7 +3055,7 @@
             "top3": [
               "olivesoft_Project_GenAI_Content_Agent",
               "CV_12_Mateo_Silva.pdf",
-              "olivesoft_Stack_AI_Development"
+              "CV_06_Ethan_Brooks.pdf"
             ]
           },
           "Dense E5-small": {
@@ -3733,7 +3733,7 @@
             "hit@1": 1.0,
             "top3": [
               "olivesoft_Stack_BI_Dashboarding",
-              "olivesoft_Project_Unified_BI_Reporting",
+              "CV_07_Olivia_Morris.pdf",
               "CV_05_Sofia_Nguyen.pdf"
             ]
           },
@@ -3769,8 +3769,8 @@
             "hit@1": 1.0,
             "top3": [
               "olivesoft_Stack_BI_Dashboarding",
-              "CV_05_Sofia_Nguyen.pdf",
-              "olivesoft_Project_Unified_BI_Reporting"
+              "CV_07_Olivia_Morris.pdf",
+              "CV_05_Sofia_Nguyen.pdf"
             ]
           },
           "Hybrid + reranker": {
@@ -3781,8 +3781,8 @@
             "hit@1": 1.0,
             "top3": [
               "olivesoft_Stack_BI_Dashboarding",
-              "CV_07_Olivia_Morris.pdf",
-              "CV_15_Zoe_Walker.pdf"
+              "olivesoft_Project_Story_Retail_Customer_Intelligence",
+              "CV_05_Sofia_Nguyen.pdf"
             ]
           },
           "Final (rules + reranker)": {
@@ -5238,14 +5238,14 @@
         "systems": {
           "BM25 only": {
             "p@3": 1.0,
-            "r@5": 0.5555555555555556,
+            "r@5": 0.4444444444444444,
             "mrr": 1.0,
-            "ndcg@5": 0.9026211001048624,
+            "ndcg@5": 0.8539316501572936,
             "hit@1": 1.0,
             "top3": [
               "olivesoft_Project_Story_Fashion_CRM",
-              "olivesoft_Project_Story_Retail_Customer_Intelligence",
-              "olivesoft_Project_PIPL_CRM"
+              "olivesoft_Project_PIPL_CRM",
+              "olivesoft_Project_Story_Retail_Customer_Intelligence"
             ]
           },
           "Dense E5-small": {
@@ -5279,8 +5279,8 @@
             "ndcg@5": 0.9125299483251055,
             "hit@1": 1.0,
             "top3": [
-              "olivesoft_Project_Story_Retail_Customer_Intelligence",
               "olivesoft_Project_Story_Fashion_CRM",
+              "olivesoft_Project_Story_Retail_Customer_Intelligence",
               "olivesoft_Project_PIPL_CRM"
             ]
           },
@@ -5298,13 +5298,13 @@
           },
           "Final (rules + reranker)": {
             "p@3": 1.0,
-            "r@5": 0.4444444444444444,
+            "r@5": 0.3333333333333333,
             "mrr": 1.0,
-            "ndcg@5": 0.7714160225925206,
+            "ndcg@5": 0.7227265726449518,
             "hit@1": 1.0,
             "set_precision": 1.0,
-            "set_recall": 0.4444444444444444,
-            "returned": 4,
+            "set_recall": 0.3333333333333333,
+            "returned": 3,
             "top3": [
               "olivesoft_Project_Story_Retail_Customer_Intelligence",
               "olivesoft_Project_Story_Fashion_CRM",
@@ -5648,35 +5648,35 @@
     },
     "summary": {
       "lines": 39,
-      "correct": 30,
-      "accuracy": 0.769,
+      "correct": 36,
+      "accuracy": 0.923,
       "by_mode": {
         "company": {
           "lines": 9,
-          "correct": 5,
-          "accuracy": 0.556
+          "correct": 7,
+          "accuracy": 0.778
         },
         "demo": {
           "lines": 30,
-          "correct": 25,
-          "accuracy": 0.833
+          "correct": 29,
+          "accuracy": 0.967
         }
       },
       "by_category": {
         "technical": {
           "lines": 26,
-          "correct": 21,
-          "accuracy": 0.808
+          "correct": 23,
+          "accuracy": 0.885
         },
         "team": {
           "lines": 9,
-          "correct": 6,
-          "accuracy": 0.667
+          "correct": 9,
+          "accuracy": 1.0
         },
         "experience": {
           "lines": 4,
-          "correct": 3,
-          "accuracy": 0.75
+          "correct": 4,
+          "accuracy": 1.0
         }
       },
       "by_expected": {
@@ -5687,13 +5687,13 @@
         },
         "partial": {
           "lines": 7,
-          "correct": 3,
-          "accuracy": 0.429
+          "correct": 6,
+          "accuracy": 0.857
         },
         "covered": {
           "lines": 28,
-          "correct": 24,
-          "accuracy": 0.857
+          "correct": 27,
+          "accuracy": 0.964
         }
       },
       "confusion": {
@@ -5703,33 +5703,28 @@
           "covered": 0
         },
         "partial": {
-          "missing": 4,
-          "partial": 3,
+          "missing": 1,
+          "partial": 6,
           "covered": 0
         },
         "covered": {
-          "missing": 1,
-          "partial": 3,
-          "covered": 24
+          "missing": 0,
+          "partial": 1,
+          "covered": 27
         }
       },
       "over_claims": [
         "R07"
       ],
       "under_claims": [
-        "R01",
-        "R04",
         "R08",
-        "R16",
-        "R18",
-        "R21",
-        "R26",
-        "R37"
+        "R21"
       ],
-      "claimed": 31,
-      "right_proof": 29,
+      "claimed": 35,
+      "right_proof": 32,
       "wrong_proof": [
         "R03",
+        "R04",
         "R07"
       ],
       "fragment_proofs": [
@@ -5749,15 +5744,15 @@
         "category": "technical",
         "line": "data processing",
         "expect": "covered",
-        "got": "partial",
-        "ok": false,
-        "method": "reranker",
-        "found": 3,
+        "got": "covered",
+        "ok": true,
+        "method": "rules",
+        "found": 30,
         "needed": 1,
-        "best_doc": "CV_07_Olivia_Morris.pdf",
-        "origin": "cv_document",
+        "best_doc": "olivesoft_Project_Azure_Data_Lake_ETL",
+        "origin": "user_entered",
         "proof_grade": 2,
-        "quote": "Designed and deployed end-to-end ETL pipelines processing >10 million records daily, cutting data latency from 12 h to 4 h ( 67 % reduction).",
+        "quote": null,
         "fragment": false,
         "demo_over_real": false,
         "real_proof_listed": true,
@@ -5815,15 +5810,15 @@
         "category": "technical",
         "line": "data restitutions",
         "expect": "covered",
-        "got": "missing",
-        "ok": false,
-        "method": "reranker",
-        "found": 0,
+        "got": "covered",
+        "ok": true,
+        "method": "rules",
+        "found": 26,
         "needed": 1,
-        "best_doc": null,
-        "origin": null,
-        "proof_grade": null,
-        "quote": null,
+        "best_doc": "CV_07_Olivia_Morris.pdf",
+        "origin": "cv_document",
+        "proof_grade": 0,
+        "quote": "Visualization & BI: Tableau, Power BI, Looker",
         "fragment": false,
         "demo_over_real": false,
         "real_proof_listed": false,
@@ -5905,7 +5900,7 @@
         "expect": "partial",
         "got": "missing",
         "ok": false,
-        "method": "reranker",
+        "method": "rules+reranker",
         "found": 0,
         "needed": 1,
         "best_doc": null,
@@ -6079,15 +6074,15 @@
         "category": "team",
         "line": "Minimum 3 senior developers",
         "expect": "partial",
-        "got": "missing",
-        "ok": false,
+        "got": "partial",
+        "ok": true,
         "method": "rules",
         "found": 0,
         "needed": 3,
-        "best_doc": null,
-        "origin": null,
-        "proof_grade": null,
-        "quote": null,
+        "best_doc": "CV_02_Liam_Carter.pdf",
+        "origin": "cv_document",
+        "proof_grade": 1,
+        "quote": "Led a team of 4 junior developers to deliver a critical e-commerce feature two weeks ahead of schedule, saving the project $8,000 in overtime costs.",
         "fragment": false,
         "demo_over_real": false,
         "real_proof_listed": false,
@@ -6123,15 +6118,15 @@
         "category": "team",
         "line": "1 UX/UI designer",
         "expect": "partial",
-        "got": "missing",
-        "ok": false,
+        "got": "partial",
+        "ok": true,
         "method": "rules",
         "found": 0,
         "needed": 1,
-        "best_doc": null,
-        "origin": null,
-        "proof_grade": null,
-        "quote": null,
+        "best_doc": "CV_10_Daniel_Kim.pdf",
+        "origin": "cv_document",
+        "proof_grade": 1,
+        "quote": "Design & Branding: UX/UI (Figma, Adobe XD), Adobe Photoshop/Illustrator, Visual Storytelling",
         "fragment": false,
         "demo_over_real": false,
         "real_proof_listed": false,
@@ -6299,9 +6294,9 @@
         "category": "experience",
         "line": "1 chatbot or AI assistant project reference",
         "expect": "covered",
-        "got": "partial",
-        "ok": false,
-        "method": "rules+reranker",
+        "got": "covered",
+        "ok": true,
+        "method": "rules",
         "found": 1,
         "needed": 1,
         "best_doc": "demo_Project_Telecom_RAGChatbot",
@@ -6541,15 +6536,15 @@
         "category": "team",
         "line": "Minimum 5 senior developers",
         "expect": "partial",
-        "got": "missing",
-        "ok": false,
+        "got": "partial",
+        "ok": true,
         "method": "rules",
         "found": 0,
         "needed": 5,
-        "best_doc": null,
-        "origin": null,
-        "proof_grade": null,
-        "quote": null,
+        "best_doc": "CV_02_Liam_Carter.pdf",
+        "origin": "cv_document",
+        "proof_grade": 1,
+        "quote": "Led a team of 4 junior developers to deliver a critical e-commerce feature two weeks ahead of schedule, saving the project $8,000 in overtime costs.",
         "fragment": false,
         "demo_over_real": false,
         "real_proof_listed": false,

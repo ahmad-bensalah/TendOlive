@@ -1,0 +1,40 @@
+{
+  "description": "Independent test set 2: 4 real BOAMP tenders, never used to develop or tune the matching, collected AFTER the 2026-10-30 fixes made on set 1 (set 1 became development data when its errors were used). Requirement lines are the notices' own words. Collected and labelled before the system was run on them.",
+  "collected_on": "2026-10-30",
+  "source": "BOAMP open data API (boamp-datadila.opendatasoft.com, dataset boamp)",
+  "data_mode": "company",
+  "tenders": [
+    {"tender_id": "B26-84229", "boamp_id": "26-84229", "title": "Tierce maintenance multi applicative, développements applicatifs et prestations associées pour 5 applications existantes, en technologie Microsoft", "buyer": "Centre national du cinéma",
+     "url": "https://www.boamp.fr/pages/avis/?q=idweb:26-84229",
+     "requirements": [
+       {"id": "J01", "category": "technical", "text": "Tierce maintenance multi applicative", "from": "title"},
+       {"id": "J02", "category": "technical", "text": "développements applicatifs en technologie Microsoft", "from": "notice"}
+     ]},
+    {"tender_id": "B26-76868", "boamp_id": "26-76868", "title": "Accompagnement sur la Solution Oktotis - Développement, Tierce Maintenance Applicative (TMA), conformité RGAA et design UX-UI", "buyer": "GIP OKANTIS",
+     "url": "https://www.boamp.fr/pages/avis/?q=idweb:26-76868",
+     "requirements": [
+       {"id": "J03", "category": "technical", "text": "conformité RGAA", "from": "title"},
+       {"id": "J04", "category": "technical", "text": "design UX-UI", "from": "title"},
+       {"id": "J05", "category": "technical", "text": "Expertise Web, expertise développement (Drupal, gestion de flux)", "from": "notice (award criteria)"},
+       {"id": "J06", "category": "technical", "text": "gestion des incidents et des évolutions (Tma)", "from": "notice (award criteria)"},
+       {"id": "J07", "category": "team", "text": "Profil Pilotage de projet de développement et de Tierce Maintenance Applicative", "from": "notice (award criteria)"},
+       {"id": "J08", "category": "experience", "text": "Expériences dans le domaine de la Tma", "from": "notice (award criteria)"}
+     ]},
+    {"tender_id": "B26-102962", "boamp_id": "26-102962", "title": "Fournitures et services informatiques - cybersécurité, anti-spam, sauvegarde et licences Microsoft 365", "buyer": "Communauté de Communes de Faulquemont",
+     "url": "https://www.boamp.fr/pages/avis/?q=idweb:26-102962",
+     "requirements": [
+       {"id": "J09", "category": "technical", "text": "Sécurité informatique : solution EPP/EDR et SOC managé 24 h/24 - 7 j/7", "from": "notice"},
+       {"id": "J10", "category": "technical", "text": "Protection et filtrage anti-spam des messageries Microsoft 365", "from": "notice"},
+       {"id": "J11", "category": "technical", "text": "Sauvegarde des messageries Microsoft 365 et des serveurs virtualisés Hyper-V", "from": "notice"},
+       {"id": "J12", "category": "technical", "text": "fournir les licences Microsoft 365", "from": "notice"}
+     ]},
+    {"tender_id": "B26-104175", "boamp_id": "26-104175", "title": "Prestations d'audits de cybersécurité - Ligne C du métro Toulousain", "buyer": "Tisséo Ingénierie",
+     "url": "https://www.boamp.fr/pages/avis/?q=idweb:26-104175",
+     "requirements": [
+       {"id": "J13", "category": "technical", "text": "S'assurer de la bonne configuration sécurisée des équipements critiques", "from": "notice"},
+       {"id": "J14", "category": "technical", "text": "certificats de qualifications professionnelles Passi (Prestataire d'audit de sécurité des systèmes d'information)", "from": "notice"},
+       {"id": "J15", "category": "experience", "text": "Au moins 3 références de test d'intrusion conduits pour des systèmes industriels", "from": "notice"},
+       {"id": "J16", "category": "experience", "text": "chiffre d'affaires global annuel de 500 000 euros HT", "from": "notice"}
+     ]}
+  ]
+}

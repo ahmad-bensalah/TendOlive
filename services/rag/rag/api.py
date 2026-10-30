@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .context import DataMode, for_mode, retrieval_scope
 from . import __version__, config
 from .dashboard import index_lock, reindex as locked_reindex, router as dashboard_router
+from .pricing import router as pricing_router
 from .index import build_index, embed, index_ready, index_up_to_date, rerank_scores
 from .retriever import match_requirement, retrieve
 from . import tenders
@@ -48,6 +49,7 @@ DASHBOARD_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"] + [
     o.strip().rstrip("/") for o in os.getenv("RAG_CORS_ORIGINS", "").split(",") if o.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=DASHBOARD_ORIGINS, allow_methods=["*"], allow_headers=["*"])
 app.include_router(dashboard_router)
+app.include_router(pricing_router)
 
 StrList = Union[list[str], str, None]
 

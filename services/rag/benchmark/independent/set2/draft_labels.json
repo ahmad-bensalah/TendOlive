@@ -1,0 +1,23 @@
+{
+  "description": "DRAFT labels of set 2 proposed by the AI assistant from the knowledge base documents, written before the system was run on these lines. Not ground truth: NEEDS_REVIEW until checked by a second reviewer or a person.",
+  "labelled_on": "2026-10-30",
+  "labelled_by": "AI assistant (draft)",
+  "labels": {
+    "J01": {"expected": "missing", "evidence": "", "location": "", "why": "No application maintenance (TMA) in any document; 'predictive maintenance' is machine learning."},
+    "J02": {"expected": "partial", "evidence": "olivesoft_Project_CMDB_ITSM; CV_08_Lucas_Reed.pdf", "location": "description ('CMDB and ITSM workflow on Microsoft 365')", "why": "An application built on Microsoft 365; no .NET / Microsoft application development project.", "doubt": "partial or missing"},
+    "J03": {"expected": "missing", "evidence": "", "location": "", "why": "No accessibility (RGAA) work in any document."},
+    "J04": {"expected": "partial", "evidence": "CV_10_Daniel_Kim.pdf", "location": "Experience ('Delivered branding, UX/UI, and pitch-deck design services for 20+ clients')", "why": "UX/UI design delivered by a business analyst as a freelance; no UX/UI designer role.", "doubt": "covered or partial"},
+    "J05": {"expected": "partial", "evidence": "CV_02_Liam_Carter.pdf; CV_14_Henry_Price.pdf", "location": "Experience", "why": "Web development in PHP; no Drupal.", "doubt": "partial or missing"},
+    "J06": {"expected": "partial", "evidence": "CV_04_Noah_Bennett.pdf; CV_08_Lucas_Reed.pdf", "location": "Experience ('resolving 90 % of incidents within 24 h'; 'reducing incident resolution time by 28 %')", "why": "Incident handling in delivery and ITSM work; no TMA contract.", "doubt": "partial or missing"},
+    "J07": {"expected": "partial", "evidence": "CV_04_Noah_Bennett.pdf; CV_14_Henry_Price.pdf", "location": "Profile / Experience", "why": "Delivery / project managers of development projects; no TMA management.", "doubt": "covered (development project management) or partial"},
+    "J08": {"expected": "missing", "evidence": "", "location": "", "why": "No TMA experience in any document."},
+    "J09": {"expected": "missing", "evidence": "", "location": "", "why": "No EPP/EDR or managed SOC in any document."},
+    "J10": {"expected": "missing", "evidence": "", "location": "", "why": "No anti-spam or mail filtering in any document."},
+    "J11": {"expected": "missing", "evidence": "", "location": "", "why": "No backup of Microsoft 365 or Hyper-V in any document."},
+    "J12": {"expected": "missing", "evidence": "", "location": "", "why": "Supply of licences: no reseller activity in the documents.", "doubt": "Microsoft 365 is used by OliveSoft people, but supplying licences is a different service"},
+    "J13": {"expected": "missing", "evidence": "", "location": "", "why": "No security configuration audit of critical equipment in any document."},
+    "J14": {"expected": "missing", "evidence": "", "location": "", "why": "No PASSI qualification in any document."},
+    "J15": {"expected": "missing", "evidence": "", "location": "", "why": "No penetration test in any document."},
+    "J16": {"expected": "missing", "evidence": "", "location": "", "why": "Administrative (financial capacity): missing by policy."}
+  }
+}

@@ -36,6 +36,24 @@ def doc_types_for(req: ParsedRequirement):
     return config.CATEGORY_TYPES[req.category]
 
 
+def _related_skill(req: ParsedRequirement, store: dict, types) -> dict:
+    """{doc_id: reason} for documents holding an equivalent technology of a skill the requirement names and nobody
+    holds (Laravel for Symfony, Power Platform for OutSystems: taxonomy.RELATED_SKILLS). Partial at most, never staffed."""
+    out = {}
+    for skill in req.skills:
+        related = tx.RELATED_SKILLS.get(skill, [])
+        for doc_id, d in store.items():
+            if d["type"] not in types or (req.category == "team" and d["type"] != "cv"):
+                continue
+            held = d.get("profile", {}).get("skills", [])
+            if skill in held:
+                continue
+            alt = [r for r in related if r in held]
+            if alt:
+                out.setdefault(doc_id, f"{', '.join(alt)} instead of {skill}: equivalent technology, check it is accepted")
+    return out
+
+
 def meets_constraints(req: ParsedRequirement, prof: dict, doc_type: str) -> list[str]:
     """Return the reasons a document meets the requirement, or [] if it does not."""
     reasons = []
@@ -338,6 +356,33 @@ def _rerank_percent(score):
     return max(0.0, min(100.0, 100 * (score - (low - span)) / (2 * span)))
 
 
+SENIORITY_BELOW = {"senior": "mid", "mid": "junior"}
+
+
+def _near_team(req: ParsedRequirement, store: dict, types) -> dict:
+    """CVs that come close to a staffing line nobody meets: {doc_id: why}. Only for team lines
+    without certificates or skills of their own (those must be held as asked)."""
+    role_skills = {k for r in req.roles for k in tx.ROLE_SKILLS.get(r, [])}
+    # a skill that only restates the role ("UX/UI designer": ux/ui design) is not a separate demand
+    if (req.category != "team" or req.certs or not req.roles or "cv" not in types
+            or any(k not in role_skills for k in req.skills)):
+        return {}
+    near = {}
+    below = SENIORITY_BELOW.get(req.seniority)
+    for doc_id, d in store.items():
+        if d["type"] != "cv":
+            continue
+        prof = d.get("profile", {})
+        roles = [r for r in req.roles if r in prof.get("roles", [])]
+        if roles and req.seniority and prof.get("seniority") == below:
+            near[doc_id] = f"{roles[0]} at {below} level, not {req.seniority}"
+        elif not roles:
+            skills = [k for r in req.roles for k in tx.ROLE_SKILLS.get(r, []) if k in prof.get("skills", [])]
+            if skills:
+                near[doc_id] = f"{skills[0]} skill without the {req.roles[0]} role"
+    return near
+
+
 def match_requirement(text: str, category: str, model_name: str = config.EMBEDDING_MODEL,
                       top_n: int = config.TOP_N_DOCS, use_rules: bool = True,
                       use_reranker: bool = True, mode: str = "hybrid") -> dict:
@@ -389,6 +434,16 @@ def match_requirement(text: str, category: str, model_name: str = config.EMBEDDI
         kept = order[:max(top_n, req.min_count)]
         eligible = list(order)
         score = float(len(qualified))
+        # A staffing line nobody meets exactly is not "missing" when people come close: the role one
+        # level below the seniority asked, or the role's core skill without the title. Partial at most.
+        near = _near_team(req, store, types) if status == "missing" else {}
+        if status == "missing" and not near:
+            near = _related_skill(req, store, types)
+        if near:
+            status, percent = "partial", min(50.0, 50.0 * len(near) / req.min_count)
+            # shown as evidence only: the team builder never staffs a near match (eligible stays empty)
+            kept = by_rank(near)[:max(top_n, req.min_count)]
+            note = "; ".join(sorted(set(near.values()))) + ". Not an exact match: check it manually."
     elif use_reranker:
         method = "rules+reranker" if qualified else "reranker"
         cands = order[:max(config.RERANK_CANDIDATES, req.min_count)]
@@ -433,6 +488,13 @@ def match_requirement(text: str, category: str, model_name: str = config.EMBEDDI
             status, percent = "missing", 0.0
         kept = good[:max(top_n, req.min_count)]
         eligible = list(good)
+        # nothing confirmed, but the requirement names a technology: equivalent technologies are partial evidence
+        related = _related_skill(req, store, types) if use_rules and status == "missing" else {}
+        if related:
+            status, percent = "partial", 50.0
+            kept = by_rank(related)[:max(top_n, req.min_count)]
+            eligible = []     # never staffed on an equivalent technology
+            note = "; ".join(sorted(set(related.values())))
     else:
         method = "similarity"
         kept = order[:top_n]
