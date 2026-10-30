@@ -68,25 +68,61 @@ Node-by-node description: [docs/n8n-pipeline.md](docs/n8n-pipeline.md). The canv
 All screenshots below were taken on the running system on 30 October 2026, on the tender "Tableau de bord décisionnel
 des indicateurs de santé publique" (ARS Auvergne-Rhône-Alpes), deck `510879a8`.
 
-| | |
-|---|---|
-| ![Requirements matrix](docs/screenshots/web-requirements-matrix.png) | ![Tender overview](docs/screenshots/web-tender-overview.png) |
-| **Requirements matrix:** one row per requirement, its coverage and the basis of each claim | **Overview:** fit score, bid recommendation with its reason, blocking gaps and the strongest evidence |
-| ![Prospect research](docs/screenshots/web-prospect-research.png) | ![Market study](docs/screenshots/web-market-study.png) |
-| **Prospect:** buyer profile from the French company registry (legal name, staff, address) | **Market:** comparable awarded contracts, typical winners, budget range |
-| ![Generated deck](docs/screenshots/web-deck-editor.png) | ![Refine with AI](docs/screenshots/web-refine-with-ai.png) |
-| **Generated deck** on OliveSoft template 1, open in the editor | **Refine with AI:** one slide rewritten from an instruction and saved |
-| ![Pricing: cloud](docs/screenshots/web-pricing-cloud.png) | ![Pricing: AI APIs](docs/screenshots/web-pricing-ai.png) |
-| **Pricing:** Azure and Google Cloud list prices, "Add provider" for AWS or Oracle | **Pricing:** AI API prices per 1M tokens |
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/web-requirements-matrix.png" alt="Requirements matrix" width="100%"></td>
+<td width="50%" valign="top"><img src="docs/screenshots/web-tender-overview.png" alt="Tender overview" width="100%"></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>Requirements matrix:</b> one row per requirement, its coverage and the basis of each claim</td>
+<td width="50%" valign="top"><b>Overview:</b> fit score, bid recommendation with its reason, blocking gaps and the strongest evidence</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/web-prospect-research.png" alt="Prospect research" width="100%"></td>
+<td width="50%" valign="top"><img src="docs/screenshots/web-market-study.png" alt="Market study" width="100%"></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>Prospect:</b> buyer profile from the French company registry (legal name, staff, address)</td>
+<td width="50%" valign="top"><b>Market:</b> comparable awarded contracts, typical winners, budget range</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/web-deck-editor.png" alt="Generated deck" width="100%"></td>
+<td width="50%" valign="top"><img src="docs/screenshots/web-refine-with-ai.png" alt="Refine with AI" width="100%"></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>Generated deck</b> on OliveSoft template 1, open in the editor</td>
+<td width="50%" valign="top"><b>Refine with AI:</b> one slide rewritten from an instruction and saved</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/web-pricing-cloud.png" alt="Pricing: cloud" width="100%"></td>
+<td width="50%" valign="top"><img src="docs/screenshots/web-pricing-ai.png" alt="Pricing: AI APIs" width="100%"></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>Pricing:</b> Azure and Google Cloud list prices, "Add provider" for AWS or Oracle</td>
+<td width="50%" valign="top"><b>Pricing:</b> AI API prices per 1M tokens</td>
+</tr>
+</table>
 
 Slides of the generated deck:
 
-| | |
-|---|---|
-| ![Architecture slide](docs/screenshots/deck-architecture.png) | ![Budget slide](docs/screenshots/deck-budget.png) |
-| **Architecture:** drawn by Mermaid from the agent's structure, one band per layer | **Financial offer:** people-days × day rates, then the monthly run on the named cloud |
-| ![Competitive context slide](docs/screenshots/deck-competitive-context.png) | ![References slide](docs/screenshots/deck-references.png) |
-| **Competitive context:** awarded comparable contracts and their winners | **References:** OliveSoft projects using the tender's technologies, with their results |
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/deck-architecture.png" alt="Architecture slide" width="100%"></td>
+<td width="50%" valign="top"><img src="docs/screenshots/deck-budget.png" alt="Budget slide" width="100%"></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>Architecture:</b> drawn by Mermaid from the agent's structure, one band per layer</td>
+<td width="50%" valign="top"><b>Financial offer:</b> people-days × day rates, then the monthly run on the named cloud</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/deck-competitive-context.png" alt="Competitive context slide" width="100%"></td>
+<td width="50%" valign="top"><img src="docs/screenshots/deck-references.png" alt="References slide" width="100%"></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>Competitive context:</b> awarded comparable contracts and their winners</td>
+<td width="50%" valign="top"><b>References:</b> OliveSoft projects using the tender's technologies, with their results</td>
+</tr>
+</table>
 
 A full exported deck is in [docs/samples/](docs/samples/) as [PPTX](docs/samples/sample-deck.pptx) and
 [PDF](docs/samples/sample-deck.pdf). [docs/evaluation-report.md §4](docs/evaluation-report.md#4-deck-quality) reviews
