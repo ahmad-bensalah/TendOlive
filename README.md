@@ -9,7 +9,7 @@ for the ones worth bidding on. Built for the CSTAM 3.0 challenge.
 **Reports:** [Evaluation report](docs/evaluation-report.md) · [RAG benchmark](docs/rag-benchmark.md) ·
 [Edge cases](docs/edge-cases.md) · [Deck agents evaluation](services/proposal-studio/docs/agents/EVAL_REPORT.md)
 
-<img src="docs/screenshots/web-tenders.png" alt="Tenders page: 15 tenders from BOAMP, francemarches and the demo feed, ranked by relevance and fit" width="900">
+<img src="docs/screenshots/web-tenders.png" alt="Tenders page: tenders ranked by relevance and fit, with their source, deadline and status" width="900">
 
 ## The problem
 
@@ -33,6 +33,17 @@ This repository automates that chain and leaves the final decisions to a person.
 - **Out:** a ranked list of tenders in the web app, each with its requirements matrix. For the best tender, six deck
   agents generate a proposal deck on an OliveSoft template. A person reviews it, refines it slide by slide and
   exports it to PPTX or PDF.
+- **Pricing:** the deck's financial offer is computed by code from OliveSoft's own pricing file, edited on the web app's
+  **Pricing** page: day rates by role and level (junior, mid-level, senior), and the monthly run on Azure or Google Cloud
+  (servers, database, storage) plus AI APIs (Claude, OpenAI, Gemini) at public list prices with their source and date.
+  AWS or Oracle Cloud can be added from the same page. The LLM only chooses quantities; it never sees or writes a price.
+- **Knowledge base:** CVs, projects, tech stacks, tools and clients are added from the web app. A new CV is read by a
+  CV extractor (certifications from the Certifications section, fields of experience from the projects and profile,
+  seniority from the years), then checked by a person before it is indexed. ([People](docs/screenshots/web-knowledge-people.png),
+  [projects](docs/screenshots/web-knowledge-projects.png), [tech stacks](docs/screenshots/web-knowledge-tech-stacks.png),
+  [tools](docs/screenshots/web-knowledge-tools.png), [clients](docs/screenshots/web-knowledge-clients.png))
+- **References:** the references slide cites OliveSoft's real delivered projects: those of the tender's technologies,
+  else those of the department that would deliver it. None when the RAG fit is under 80 %.
 
 ## Workflow
 
@@ -54,16 +65,28 @@ Node-by-node description: [docs/n8n-pipeline.md](docs/n8n-pipeline.md). The canv
 
 ## What it looks like
 
-All screenshots below were taken on the running system on 20 October 2026.
+All screenshots below were taken on the running system on 30 October 2026, on the tender "Tableau de bord décisionnel
+des indicateurs de santé publique" (ARS Auvergne-Rhône-Alpes), deck `510879a8`.
 
 | | |
 |---|---|
 | ![Requirements matrix](docs/screenshots/web-requirements-matrix.png) | ![Tender overview](docs/screenshots/web-tender-overview.png) |
-| **Requirements matrix** of a real BOAMP tender (ATIH): one row per requirement, its coverage and the basis of each claim. "data restitutions" is honestly reported missing | **Overview** of the same tender: fit score, blocking gaps with the reason for each, and the strongest CV evidence |
+| **Requirements matrix:** one row per requirement, its coverage and the basis of each claim | **Overview:** fit score, bid recommendation with its reason, blocking gaps and the strongest evidence |
 | ![Prospect research](docs/screenshots/web-prospect-research.png) | ![Market study](docs/screenshots/web-market-study.png) |
-| **Prospect:** buyer profile and contacts from public registries | **Market:** comparable awarded contracts, typical winners, budget range |
+| **Prospect:** buyer profile from the French company registry (legal name, staff, address) | **Market:** comparable awarded contracts, typical winners, budget range |
 | ![Generated deck](docs/screenshots/web-deck-editor.png) | ![Refine with AI](docs/screenshots/web-refine-with-ai.png) |
-| **Generated deck** (18 slides) on OliveSoft template 1, open in the editor | **Refine with AI:** one slide rewritten from an instruction and saved |
+| **Generated deck** on OliveSoft template 1, open in the editor | **Refine with AI:** one slide rewritten from an instruction and saved |
+| ![Pricing: cloud](docs/screenshots/web-pricing-cloud.png) | ![Pricing: AI APIs](docs/screenshots/web-pricing-ai.png) |
+| **Pricing:** Azure and Google Cloud list prices, "Add provider" for AWS or Oracle | **Pricing:** AI API prices per 1M tokens |
+
+Slides of the generated deck:
+
+| | |
+|---|---|
+| ![Architecture slide](docs/screenshots/deck-architecture.png) | ![Budget slide](docs/screenshots/deck-budget.png) |
+| **Architecture:** drawn by Mermaid from the agent's structure, one band per layer | **Financial offer:** people-days × day rates, then the monthly run on the named cloud |
+| ![Competitive context slide](docs/screenshots/deck-competitive-context.png) | ![References slide](docs/screenshots/deck-references.png) |
+| **Competitive context:** awarded comparable contracts and their winners | **References:** OliveSoft projects using the tender's technologies, with their results |
 
 A full exported deck is in [docs/samples/](docs/samples/) as [PPTX](docs/samples/sample-deck.pptx) and
 [PDF](docs/samples/sample-deck.pdf). [docs/evaluation-report.md §4](docs/evaluation-report.md#4-deck-quality) reviews
@@ -71,7 +94,7 @@ it, including what a reviewer still has to fix. All screenshots: [docs/screensho
 
 | Title slide | Executive summary | Implementation plan |
 |---|---|---|
-| ![Title slide of the sample deck](docs/samples/sample-deck-p01-title.png) | ![Executive summary slide](docs/samples/sample-deck-p04-context.png) | ![Implementation plan slide with a generated Gantt chart](docs/samples/sample-deck-p12-plan.png) |
+| ![Title slide of the sample deck](docs/samples/sample-deck-p01-title.png) | ![Executive summary slide](docs/samples/sample-deck-p04-context.png) | ![Implementation plan slide with a generated Gantt chart](docs/samples/sample-deck-p13-plan.png) |
 
 ## Engineering choices worth a look
 
@@ -82,6 +105,8 @@ it, including what a reviewer still has to fix. All screenshots: [docs/screensho
 | Rules for counts, certificates, roles, seniority | Ranking alone cannot tell "mentions project management" from "holds the PMP". CV decision checks go from 15/42 to 40/42 | [retriever.py](services/rag/rag/retriever.py), [reqparse.py](services/rag/rag/reqparse.py) |
 | Decision set instead of a fixed top-k | Returns nothing for 5 of 6 impossible requirements; 95 % of the documents it accepts are relevant | [rag-benchmark.md §6](docs/rag-benchmark.md#6-optimisation-what-each-design-choice-adds) |
 | Agents decide, code states facts | Facts come from tool results, never from the agent's own words. LLM quotes must appear in the tender text | [n8n-pipeline.md](docs/n8n-pipeline.md#three-agents-code-checks-what-they-say) |
+| LLM picks quantities, code computes money | Build cost = people-days × OliveSoft's rate for the role's level; run cost from Azure (Retail Prices API) or GCP (Cloud Billing API) list prices. Every line adds up to the total | [pricing.js](services/proposal-studio/agents/lib/pricing.js), [pricing.py](services/rag/rag/pricing.py) |
+| One language per deck, checked in code | An answer with English sentences (or input field names) in a French deck is sent back to the agent; the requirement column shows the tender's own French words | [lang.js](services/proposal-studio/agents/lib/lang.js) |
 | Code nodes as plain JS in `n8n/src/`, built into workflows | The pipeline logic is tested outside n8n: 223 edge cases run in under a second | [n8n/build.js](n8n/build.js), [edge-cases.md](docs/edge-cases.md) |
 
 ## Architecture
@@ -103,17 +128,17 @@ flowchart LR
 
 | Component | Responsibility | Code |
 |---|---|---|
-| **web** | The only user interface: dashboard, tenders and their tabs, knowledge base editing, proposals, templates, Quality page | [apps/web/](apps/web/) |
+| **web** | The only user interface: dashboard, tenders and their tabs, knowledge base editing, proposals, templates, Pricing page, Quality page | [apps/web/](apps/web/) |
 | **rag** | Indexes the knowledge base, matches requirements, builds teams and gap reports, stores analysed tenders, runs the benchmark | [services/rag/](services/rag/) |
 | **n8n** | Runs `RFP - Main` (tender pipeline, 62 nodes with 3 agents), its tool sub-workflows, `RFP - Refine Slide`, and the 9 deck-agent workflows | [n8n/](n8n/), [services/proposal-studio/workflows/](services/proposal-studio/workflows/) |
-| **proposal-studio** | Tender inbox, deck layout engine, slide editor, PPTX / PDF export, templates, and the deck agents' JavaScript logic | [services/proposal-studio/](services/proposal-studio/) |
+| **proposal-studio** | Tender inbox, deck layout engine, slide editor, PPTX / PDF export, templates, Mermaid rendering of the architecture diagram, and the deck agents' JavaScript logic | [services/proposal-studio/](services/proposal-studio/) |
 | **demo-tenders** | Serves the demo tenders, so a demo always has fitting tenders | [n8n/demo/](n8n/demo/) |
 
 Full description: [docs/architecture.md](docs/architecture.md). Contracts and APIs: [docs/integration-and-api.md](docs/integration-and-api.md).
 
 ## Results
 
-From [docs/evaluation-report.md](docs/evaluation-report.md), measured on 2026-10-20 with the packaged system.
+From [docs/evaluation-report.md](docs/evaluation-report.md), measured with the packaged system on 2026-10-20, and on 2026-10-30 where a row says so (the test suites, the real tender lines).
 
 **RAG retrieval.** The test set is 42 labelled tender requirements (11 in French) plus 6 negatives, over the company
 knowledge base. Labels were written before any system was run. Method and failure analysis: [docs/rag-benchmark.md](docs/rag-benchmark.md).
@@ -133,20 +158,20 @@ costs more than a missing one. It takes about 1 s per requirement on CPU in the 
 | Evaluation | Result |
 |---|---|
 | CV decision checks (headcounts, certificates, seniority) | **40/42** (similarity threshold 8/42, reranker only 15/42) |
-| Real tender lines sent by n8n in a live run | **30/39** correct status; a development set, not independent evidence |
+| Real tender lines sent by n8n in a live run | **36/39** correct status (30/39 before the 2026-10-30 rules); a development set, not independent evidence |
 | End-to-end run, Main on Ollama and decks on Groq | 18 tenders extracted, 5 fit, 0 failed calls; 18-slide deck in 137 s, 25 707 tokens |
 | End-to-end run, Groq for everything | Deck in 172 s; 2 analyses and every market study hit Groq's free-tier rate limit |
 | Refine with AI (Groq) | Slide rewritten and saved in 10–20 s |
 
-**Executed test suites** (2026-10-20; commands in [tests/README.md](tests/README.md)):
+**Executed test suites** (2026-10-30; commands in [tests/README.md](tests/README.md)):
 
 | Suite | Result |
 |---|---|
 | Pipeline edge cases | 223 / 223 pass |
 | Studio adapter (11 recorded proposal inputs) | all checks pass |
-| RAG application tests | 202 passed, 1 deselected (repository-layout artifact) |
-| Proposal studio, Python | 126 OK, 12 slow browser tests skipped |
-| Proposal studio, deck agents (Node) | 373 / 373 pass |
+| RAG application tests | 219 passed, 1 deselected (repository-layout artifact) |
+| Proposal studio, Python | 131 OK, 12 slow browser tests skipped |
+| Proposal studio, deck agents (Node) | 407 / 407 pass |
 | Web app (`tsc -b` strict + `vite build`) | pass |
 
 The web app's **Quality** page shows the benchmark and the reference test run shipped with the RAG service:
@@ -190,14 +215,17 @@ with `docker compose logs -f rag n8n`.
 | Setting | Values |
 |---|---|
 | `LLM_PROVIDER` | `groq` (default, `GROQ_API_KEY`), `gemini`, `openai`, `ollama` (`OLLAMA_URL`). `LLM_MODEL` overrides the default model |
-| `DECK_LLM_PROVIDER` | Gives the deck agents a different LLM from Main. The tested setup is Main on `ollama` and decks on `groq` |
+| `DECK_LLM_PROVIDER` | Gives the deck agents a different LLM from Main, so each has its own quota. Tested: Main on `gemini` and decks on `groq`, and Main on `ollama` and decks on `groq` |
+| `PIPELINE_RESEARCH_DEMO_BUYERS` | Demo buyers that are real organisations and may be researched anyway, separated by `\|` (empty: never) |
 | `PIPELINE_DEMO_MODE` | `false`: real sources only. `true`: demo tenders only. `with`: both |
 | `PIPELINE_PRESET` | `test` (small limits) or `production`. Empty: n8n decides (editor runs use `test`) |
 | `FIRECRAWL_KEY` | Enables the portal sources and buyers' web pages. Without it, the BOAMP API still runs |
+| `GCP_BILLING_API_KEY` | Optional. Lets **Update cloud prices** on the Pricing page fetch Google Cloud's Paris prices (Cloud Billing API, free key). Azure prices need no key |
 
 Every setting is documented in [.env.example](.env.example). After changing `.env`, run
 `docker compose up -d --force-recreate n8n proposal-studio`; no rebuild is needed. The demo tenders use real public
-bodies as buyers but are fictional, and the web app labels them "Demo data". Say so when presenting.
+bodies as buyers but the notices are fictional; the web app shows the portal each would be published on (BOAMP for
+French buyers, TUNEPS for Tunisian ones). Say so when presenting.
 
 ### Troubleshooting
 
@@ -249,12 +277,20 @@ docker compose run --rm --no-deps rag python -m pytest \
 
 - **Evaluation scale.** The benchmark sets are small and were labelled by the system's author. They are development
   sets, not a held-out set.
-- **Matching misses.** Generic or French wording ("data restitutions") and team-size lines are sometimes reported
-  missing where partial would be right.
-- **Decks still need review.** Each deck has 2–3 `[TO FILL]` placeholders, and some English fragments appear in French
-  decks. Prices come from a catalogue and must be approved before export. See [evaluation report §4](docs/evaluation-report.md#4-deck-quality).
-- **Free-tier LLMs.** With one Groq key for everything, Main is paced and can still be rate limited.
-- **Demo buyers are not researched.** Buyer research was verified on real tenders only.
+- **Unseen tenders: 80 % (16/20).** On 6 real BOAMP tenders outside the development set (20 AI-labelled lines, quotes
+  checked against the documents) the matching gets 16/20 correct statuses, with the development scores unchanged. The
+  service-vocabulary fixes were made using this set, so a second set (16 new lines) is being labelled for an independent
+  check ([rag-benchmark.md §11](docs/rag-benchmark.md#11-independent-evaluation-unseen-tenders)).
+- **Matching misses.** 3 of the 39 real tender lines still get the wrong status (a financial-capacity document claimed
+  partial, a long French video-analysis line and a "French and Arabic" line under-claimed). The 39 lines are the set the
+  rules were tuned on, so 36/39 is not independent evidence.
+- **Decks still need review.** Placeholders remain where the knowledge base has nothing, and the references slide
+  stays `[TO FILL]` when the RAG fit is under 80 %. Prices use OliveSoft's rates from the Pricing page (junior and senior
+  rates are estimates until OliveSoft sets its own) and must be approved before export.
+  See [evaluation report §4](docs/evaluation-report.md#4-deck-quality).
+- **LLM quotas.** With one free Groq key for everything, market studies hit the per-minute limit; give Main its own
+  provider (`LLM_PROVIDER`) and the decks theirs (`DECK_LLM_PROVIDER`).
+- **Demo buyers are not researched** unless listed in `PIPELINE_RESEARCH_DEMO_BUYERS`.
 - **Local only.** There is no multi-user or deployment setup, and RFP - Main is started by hand.
 
 Full list: [evaluation report §8](docs/evaluation-report.md#8-known-limitations).

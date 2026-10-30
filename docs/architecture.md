@@ -177,6 +177,11 @@ How to read it:
   studio's tender inbox (credential "Proposal Studio key") and `Start Deck` starts the deck of the rank-1 tender
   (`proposal.autoDeck: 'top1'`). The studio runs its deck agents itself (cli mode) or calls the teammate's 9 n8n
   workflows through their webhooks (webhook mode, in the same n8n as ours). Both contracts: [integration-and-api.md](integration-and-api.md).
+  Inside the deck: the budget agent prices people-days and the monthly cloud run from `knowledge-base/pricing/pricing.json`
+  (read-only mount `/data/pricing`); the references slide falls back to OliveSoft's real projects from
+  `knowledge-base/projects` and `tech_stacks` (read-only mount `/data/kb`) when the evidence names none and the RAG fit is
+  80 % or more; the architecture agent's Mermaid is drawn by the studio (`POST /api/render/mermaid`, mermaid.js in
+  Chromium), with the agents' own SVG as the fallback.
 - **Human in the loop.** `RFP - Refine Slide` takes one slide and an instruction from the CSTAM interface, has the deck
   agent that owns the slide rewrite it (the agents' regenerate webhook, which accepts an instruction) and saves the
   result through the studio's slide route; only a new slide is saved. Contract: [integration-and-api.md §4.4](integration-and-api.md#44-refine-with-ai).
@@ -573,7 +578,7 @@ flowchart LR
 Records have schema_version, stable id, type, title, description, origin, status, timestamps and typed fields.
 Project, stack and client records are JSON; draft records never enter an index. CVs are sourced only from data/cvs.
 Record API payloads cannot change origin, stable ID or lifecycle timestamps.
-Demo samples are read-only through the API. Missing sample facts are kept empty or as drafts.
+Demo records (shown as "Sample record" in the web app) are read-only through the API. Missing sample facts are kept empty or as drafts.
 The insurance sample has no explicit technology list and remains a draft.
 
 ## Isolation and indexing

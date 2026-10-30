@@ -79,7 +79,8 @@ history rows of this exact buyer, official site from the notice / Wikidata / a s
 domain), contacts only from that site. A Wikidata entity of another country or with another SIREN than the registry's is
 never used (the Czech interior ministry for the French one), nor one nothing tells apart from a namesake. A public
 legal form in the registry (SEM, EPIC, 7xxx) replaces an agent's "private company" / "other" / "unknown" buyer type. The
-fictional buyers of the demo source are never researched (`skipped_demo`).
+buyers of the demo source are not researched (`skipped_demo`), unless their exact name is listed in
+`PIPELINE_RESEARCH_DEMO_BUYERS` (a real public body used as a demo buyer).
 
 **3. Competitor & Budget Agent (bonus).** For the best fit tenders still open (`limits.maxMarketStudies`). Tools:
 `similar_awards` (awarded contracts of ANY buyer by CPV + title keywords: TED for the EU, the consolidated DECP for France,

@@ -21,7 +21,23 @@ base is `/app/data` (`RAG_DATA_DIR`), bind-mounted from `knowledge-base/`.
   Client names and sectors stay empty when the source does not state them.
 - **Demo**: the same CVs, plus fictional predefined projects, stacks and clients.
 
-Modes have separate indexes. Demo records and CVs are read-only in the dashboard.
+Modes have separate indexes. Demo records are read-only in the dashboard. CVs are added from the Knowledge base page ("Add CV", PDF up to 10 MB):
+
+1. **Extraction** (`POST /api/cvs/extract`, [rag/cv_extract.py](../services/rag/rag/cv_extract.py)). The PDF is read
+   section by section, and each fact comes only from the section that states it: name and job title from the top and
+   the Profile section; certifications only from the Certifications section; fields of experience (web, mobile,
+   devops, cloud, data, BI, AI, CRM, ERP, security, project management) from the Profile, Experience and Projects
+   sections; skills from the Skills section, then Experience and Projects; years of experience from a written "N years"
+   or the job dates, and the seniority from them (junior 0–2, mid 3–4, senior 5+, or the title's "Senior" / "Lead");
+   languages and education from their sections.
+2. **Check by a person.** The form shows what was found. When the PDF has no readable text (a scan) or too little was
+   found, the extractor says so and the fields are filled in by hand.
+3. **Save** (`POST /api/cvs`). The PDF is saved as the next `NN_First_Last.pdf` in `knowledge-base/cvs`, with the
+   confirmed fields next to it in `NN_First_Last.profile.json`. At indexing, those confirmed fields win over the rule
+   parser (`profiles.build_profile`); skills and certifications are mapped to the taxonomy so matching finds them. Both
+   indexes are rebuilt in the background (`GET /api/cvs/status`).
+
+CVs cannot be deleted from the app.
 User-entered statements are not verified company references. CV evidence retains document quotes;
 non-CV records expose declared fields and statements, with `quote: null`.
 

@@ -171,6 +171,9 @@ The web app closes the embedded editor before the call and reopens it after the 
 | `POST /api/save`, `GET /api/save/<id>`, `GET /api/saves`, `DELETE /api/save/<id>` | none | editor save, load, list, delete |
 | `GET/POST /api/templates`, `GET/PUT /api/templates/default`, `GET/DELETE /api/templates/<id>`, `POST /api/templates/rescan` | none | template library: import a `.pptx` (text removed, design kept, previews rendered), default template |
 | `POST /api/export` | none | PPTX or PDF export (Chromium); the file is served under `/exports/` |
+| RAG `POST /api/cvs/extract` | none | `{content_base64}` (PDF) → the CV's facts by section: `name, title, seniority, years, fields, roles, skills, certifications, sectors, languages, education`, `ok` (false: fill in by hand), `missing`, `error` |
+| RAG `POST /api/cvs`, `GET /api/cvs/status` | none | `{name, content_base64, profile}` → `202 {file}`: saves `knowledge-base/cvs/NN_First_Last.pdf` and the confirmed `profile` beside it, then reindexes in the background; 409 while a CV is indexing |
+| `POST /api/render/mermaid` | studio key | `{mermaid}` → `{svg}`: the architecture diagram the deck agents generate as Mermaid, drawn by the vendored mermaid.js 10.9.1 (`static/vendor/`) in Chromium. 400 for empty or too long text, 502 when Mermaid fails (the agent then keeps its own SVG) |
 | `GET /api/config` | none | editor settings (`hasRegenerate`, ...); also the container health check |
 
 ## 5. Error handling

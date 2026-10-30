@@ -70,7 +70,7 @@ was running; about 1 s per requirement is acceptable for a batch pipeline.
 
 | Lines | Correct status | Company mode | Demo mode | Technical | Team | Experience |
 |---|---|---|---|---|---|---|
-| 39 | **30 / 39 (77 %)** | 5 / 9 | 25 / 30 | 21 / 26 | 6 / 9 | 3 / 4 |
+| 39 | **36 / 39 (92 %)** | 7 / 9 | 29 / 30 | 23 / 26 | 9 / 9 | 4 / 4 |
 
 1 over-claim (R07 "Financial capacity proof document", partial on weak evidence) and 8 under-claims (generic or French
 lines such as "data restitutions", and team sizes such as "Minimum 3 senior developers" answered missing instead of
@@ -119,17 +119,18 @@ see [n8n-pipeline.md](n8n-pipeline.md#verified-vs-not-verified-2026-10-20).
 
 ## 4. Deck quality
 
-The sample deck is deck `d1733e9d` of run B (demo tender, fictional buyer "Direction Régionale de la Santé de
-Sampleville (démo)"), on OliveSoft template 1. Its 18 slides: title, contents, about OliveSoft, executive summary,
-objectives, solution and compliance matrix (2 slides), technical architecture diagram, why OliveSoft, team, references,
-implementation plan (Gantt), plan details, risks and mitigations, financial offer, support and quality, next steps,
-closing slide with OliveSoft's offices.
+The sample deck is deck `510879a8` of 2026-10-30 (demo tender "Tableau de bord décisionnel des indicateurs de santé
+publique", buyer ARS Auvergne-Rhône-Alpes), on OliveSoft template 1, exported to PPTX and PDF from the editor (the
+pricing approval was ticked for the export; the slide still says the prices are estimates). Its 20 slides: title,
+contents, about OliveSoft, executive summary, needs, solution and compliance matrix (2 slides), technical architecture
+(Mermaid diagram, then its components), why OliveSoft, team and governance, references, implementation plan (Gantt and
+details), risks and mitigations, competitive context, financial offer, support and quality, next steps, closing slide.
 
 | Title slide | Executive summary |
 |---|---|
 | ![Title slide](samples/sample-deck-p01-title.png) | ![Executive summary](samples/sample-deck-p04-context.png) |
 
-![Implementation plan](samples/sample-deck-p12-plan.png)
+![Implementation plan](samples/sample-deck-p13-plan.png)
 
 What works:
 - The OliveSoft template is applied throughout (logo, colours, background shapes, page numbers); the content is in French,
@@ -141,13 +142,26 @@ What works:
 - The deck states unknowns instead of inventing them: the references slide keeps `[TO FILL]` because the RAG found no
   similar project for this demo tender, and the export dialog checks placeholders and pricing approval first.
 
-What a reviewer must still fix (observed in the sample):
+What a reviewer still had to fix in the earlier sample (deck `d1733e9d`, 2026-10-20), and what changed since:
 - 2 `[TO FILL]` placeholders on the references slide.
 - The "Preuve" (proof) column of the compliance matrix reads "À préciser" on covered rows: the evidence found by the RAG
   is not carried into that column.
 - Some text stays in English inside the French deck (requirement lines such as "1 project manager", the risk
   "Insufficient health sector experience", pricing items such as "app server month").
 - The architecture diagram is drawn small on its slide and is hard to read at full-page size.
+
+**Changes since the sample (2026-10-30, deck `510879a8`, same kind of demo tender, ARS Auvergne-Rhône-Alpes):**
+- References: when the tender's evidence names no project, the slide cites OliveSoft's real delivered projects using
+  the tender's technologies, else projects of the department that would deliver it; none when the RAG fit is under
+  80 %. Demo records are never cited. ([screenshot](screenshots/deck-references.png))
+- English text: the agents' sentences are checked for the deck's language and sent back when they are in English
+  (risks, architecture components, differentiators, support); the requirement column uses the tender's own French words.
+- Architecture: generated as Mermaid (one band per layer, theme colours), drawn by mermaid.js in the studio and shown
+  across the slide. ([screenshot](screenshots/deck-architecture.png))
+- Financial offer: one table, build lines then the monthly run under a row naming the cloud provider and region.
+  ([screenshot](screenshots/deck-budget.png))
+- Still to fix by a reviewer: project results copied from the knowledge base are in English when the agent writes no
+  French description; the "Preuve" column remark above.
 - On the financial offer slide, the one-time total in the note (28 420 EUR) is not the sum of the one-time lines shown
   (20 300 EUR plus 15 % support, 23 345 EUR). This slide was also the one used in the refine test (section 5); we did not
   establish whether the difference comes from the refine or from Agent 4. Prices need OliveSoft's approval before export
@@ -176,16 +190,16 @@ type and template are chosen in the tender's Proposal tab before generation.
 Commands from [tests/README.md](../tests/README.md), run from the repository root. All suites run inside Docker except
 the two pipeline suites, which were run with Node 22 on the host (`cd n8n` first).
 
-| Suite | Command | Result (2026-10-20) |
+| Suite | Command | Result (2026-10-20, re-run 2026-10-30 where dated) |
 |---|---|---|
 | Pipeline edge cases | `node test/edge_cases.js` | **223 cases, 223 pass, 0 known gaps** ([edge-cases.md](edge-cases.md)) |
 | Studio adapter | `STUDIO_DIR=<path of services/proposal-studio> node test/studio_adapter.test.js` | **11 recorded proposal inputs, every check passed** |
 | n8n packaging check | `docker compose build n8n` (runs `init.js check`) | passed (the image used for the runs built; the build fails otherwise) |
-| RAG application tests | `docker compose run --rm --no-deps rag python -m pytest --deselect tests/test_review_fixes.py::test_tender_inbox_is_ignored_by_git` | **202 passed, 1 deselected, 1 warning** |
+| RAG application tests | `docker compose run --rm --no-deps rag python -m pytest --deselect tests/test_review_fixes.py::test_tender_inbox_is_ignored_by_git` | **219 passed, 1 deselected** (2026-10-30) |
 | RAG benchmark | `docker compose run --rm --no-deps rag python -m benchmark.run_benchmark --quick` | full run completed; `results.md` regenerated 2026-10-20T18:55 (section 2) |
 | Web app | `docker compose build web` | `tsc -b` (strict TypeScript) and `vite build` pass |
-| Proposal studio, Python (teammate) | `docker compose run --rm --no-deps -e RFP_FAST=1 proposal-studio python -m unittest discover tests` | **126 tests OK, 12 skipped** (`RFP_FAST=1` skips the slow browser tests) |
-| Proposal studio, agents (teammate) | `docker compose run --rm --no-deps proposal-studio node --test agents/tests/` | **373 tests, 373 pass** |
+| Proposal studio, Python (teammate) | `docker compose run --rm --no-deps -e RFP_FAST=1 proposal-studio python -m unittest discover tests` | **131 tests OK, 12 skipped** (2026-10-30; `RFP_FAST=1` skips the slow browser tests) |
+| Proposal studio, agents (teammate) | `docker compose run --rm --no-deps proposal-studio node --test agents/tests/` | **407 tests, 407 pass** (2026-10-30) |
 
 The deselected RAG test checks the `.gitignore` of the repository the RAG came from, which does not exist in the
 container. The warning is a Starlette deprecation notice from the test client.
@@ -198,27 +212,33 @@ Items are those of the CSTAM 3.0 challenge book (OliveSoft challenge).
 |---|---|---|
 | **Phase 1** Tender detection | Done | API lane (BOAMP; TED configured), URL lane (Tender Scout Agent over portals through Firecrawl), demo feed; cleaning, deduplication, LLM analysis with verbatim quotes checked in code. Runs A and B (section 3); [n8n-pipeline.md](n8n-pipeline.md) |
 | **Phase 1** RAG | Done | `services/rag`: hybrid search, reranker, rules; requirements matrix with quoted evidence; team builder; gap report. Section 2 |
-| **Phase 1** Prospect research | Done, with a limit | Buyer Research Agent (company registry, BOAMP history, DECP awards, Wikidata, web search, buyer's site), facts kept only behind code checks; Prospect tab of the web app. Demo buyers are skipped, so the packaged demo runs show no buyer research |
+| **Phase 1** Prospect research | Done, with a limit | Buyer Research Agent (company registry, BOAMP history, DECP awards, Wikidata, web search, buyer's site), facts kept only behind code checks; Prospect tab of the web app. Demo buyers are skipped unless listed in `PIPELINE_RESEARCH_DEMO_BUYERS` |
 | **Phase 1** n8n orchestration | Done | 13 workflows in one n8n: Main with 3 agents (scout, buyer research, competitor and budget), the 6 deck agents, Refine Slide; imported and published at start by `n8n/init/init.js` |
-| **Phase 2** Generative deck with OliveSoft templates | Done | 6 deck agents in n8n; 2 default OliveSoft templates; deck `d1733e9d` (18 slides, section 4) |
+| **Phase 2** Generative deck with OliveSoft templates | Done | 6 deck agents in n8n; 2 default OliveSoft templates; deck `510879a8` (20 slides, section 4; earlier `d1733e9d`, 18 slides) |
 | **Phase 2** RAG benchmark and report | Done | [rag-benchmark.md](rag-benchmark.md), section 2, the web app's Quality page |
 | **Phase 2** Integration and API documentation | Done | [integration-and-api.md](integration-and-api.md) |
 | **Phase 3** UI | Done | web app: tenders (leads), requirements and team (matched assets), Prospect and Market tabs, deck parameters and editor, export |
 | **Phase 3** Edge cases | Done | 223 cases, 223 pass (section 6) |
 | **Bonus** Multi-format export | Done | PPTX (editable) and PDF from the editor (section 3) |
 | **Bonus** Requirements matrix and score | Done | RAG matrix per requirement with evidence; fit score; recommendation bid / bid_with_partner / no_bid / review |
-| **Bonus** Competitor and budget agent | Done, with a limit | Competitor & Budget Agent on awarded-contract data (TED, DECP, TUNEPS): budget range, competitors, usual number of bids; shown in the web app's Market tab, not in the deck |
+| **Bonus** Competitor and budget agent | Done | Competitor & Budget Agent on awarded-contract data (TED, DECP, TUNEPS): budget range, competitors, usual number of bids; shown in the web app's Market tab and, when the study succeeds, on the deck's "Contexte concurrentiel" slide before the pricing ([screenshot](screenshots/deck-competitive-context.png)) |
 | **Bonus** Human-in-the-loop AI refinement | Done | Refine with AI on any agent slide (section 5) |
 | **Bonus** Multi-source crawler | Done, with a limit | API sources by configuration, any website through the scout agent; real portals need a Firecrawl key |
 
 ## 8. Known limitations
 
-- **Demo tenders have no buyer research.** The demo buyers are fictional and skipped on purpose; buyer research was
-  verified on real tenders in earlier runs only.
-- **Prices are estimates.** Agent 4 prices from a catalogue; OliveSoft must confirm them. The deck carries `[TO FILL]`
-  and a pricing approval that the editor checks before export.
-- **No competitor slide in the deck.** The market study (competitors, budget range) is shown in the web app's Market tab;
-  the studio has no slide for it.
+- **Demo tenders have no buyer research** unless the buyer is listed in `PIPELINE_RESEARCH_DEMO_BUYERS` (used for
+  ARS Auvergne-Rhône-Alpes, a real public body: its registry profile is real).
+- **Prices are estimates until OliveSoft sets its own.** The financial offer is computed by code from
+  `knowledge-base/pricing/pricing.json` (web app, Pricing page): day rates by role and level, cloud run cost (Azure
+  France Central from the Azure Retail Prices API; Google Cloud Paris from the Cloud Billing API with
+  `GCP_BILLING_API_KEY`, else the saved prices) and AI APIs. The junior and senior rates shipped are estimates derived
+  from the mid-level ones. The slide says "Estimation indicative, tarifs à confirmer" and still needs the pricing
+  approval before export. Every line adds up to the total (the earlier mismatch is gone).
+- **Competitor slide only with a successful market study.** The deck's "Contexte concurrentiel" slide shows facts only
+  (declared budget, comparable range with 3+ comparables, median bids, competitors); the market agent's sentences are in
+  English and go to the speaker notes. With Groq's free tier, market studies can be rate limited, and then the slide is
+  left out; with Main on its own provider (Gemini, 2026-10-30) the three market studies of the demo run succeeded. The slide cannot be regenerated with Refine with AI (no agent writes it).
 - **Free-tier LLM limits.** Groq's free tier allows about 8 000 tokens a minute and about 200 000 tokens a day per model;
   a deck uses about 25 000. With one key for everything, Main is slowed down by pacing and can still be rate limited
   (run A).
@@ -226,11 +246,20 @@ Items are those of the CSTAM 3.0 challenge book (OliveSoft challenge).
   editor can shift the indexes.
 - **Real portals need Firecrawl.** Without `FIRECRAWL_KEY` the URL sources are off; the BOAMP API and the demo feed still
   run.
-- **RAG under-claims some lines.** Team-size lines and generic or French wording come back missing where partial is
-  right (real tender set 30 / 39, section 2.3).
+- **RAG on real tender wording: 36 / 39, a development set.** Two general rules (a team line is partial when people
+  come close: the role one level below the seniority asked, or the role's core skill without the title; never covered
+  and never staffed by the team builder) and French tender words in the glossary (restitution, traitement des
+  données, analyse d'images, assistant conversationnel) raised it from 30 / 39. The retrieval benchmark (nDCG@5 0.90,
+  set precision 0.95 / recall 0.73) and the CV checks (40 / 42) are unchanged. The 39 lines guided these changes, so
+  the gain is not independent evidence. On 6 real BOAMP tenders outside the development set (20 AI-labelled lines) the matching
+  gets 16/20 (80 %); the vocabulary fixes were made using that set, and a second set is being labelled: [rag-benchmark.md §11](rag-benchmark.md#11-independent-evaluation-unseen-tenders).
+  Set recall 0.73 is mostly the 3-document cap per requirement (0.92 within the cap, French 0.96): [§12](rag-benchmark.md#12-recall-analysis-development-set-only).
 - **Small local model as judge.** With `qwen3:4b-instruct`, about 1 fit decision in 8 was doubtful in earlier real runs;
   a stronger model for Main is advisable for production.
-- **Deck review is still needed** (section 4): proof column, English fragments, diagram size, pricing total.
+- **Deck review is still needed** (section 4): proof column and diagram size. English in French decks is now refused
+  in code (agents 1, 3 and 5 get their answer back when a sentence is English or cites an input field name, and the
+  requirement column shows the tender's own French words): 0 English sentences in deck `30f8f3c5` (2026-10-30), against
+  13 in deck `dbb1bea6` of the same kind of tender before the change.
 
 ## 9. How to reproduce
 
