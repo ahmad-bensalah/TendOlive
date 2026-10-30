@@ -4,7 +4,7 @@ import { ArrowRight, ExternalLink, FileText, Plus, Presentation, Search, Trash2 
 import { Badge, Card, Chips, cx, ConfirmDialog, DeckBadge, Empty, ErrorNote, Loading, ScoreRing, SidePanel, statusTone } from '../components/ui'
 import {
   allTenders, analysisFor, daysLeft, deadlineLabel, fmtDate, forgetAllTenders, forgetTender, MANUAL_SOURCE, rememberTender,
-  isOpen, statusLabel, syncTenders, withDeck, TENDERS_CHANGED, type Tender, type TenderStatus,
+  isOpen, sourceLabel, statusLabel, syncTenders, withDeck, TENDERS_CHANGED, type Tender, type TenderStatus,
 } from '../lib/data'
 import { analyzeTender, clearTenders, deleteTender, errorText, peek, tenders, type LoadState, type TenderInput } from '../lib/api'
 import { deckPath, studioDecks, studioId, type Generation } from '../lib/studio'
@@ -124,10 +124,10 @@ export default function Tenders() {
                   return (
                     <tr key={x.id} className="cursor-pointer hover:bg-canvas/60" onClick={() => nav(`/tenders/${x.id}`)}>
                       <td className="td max-w-[340px]">
-                        <div className="flex items-center gap-2"><Link to={`/tenders/${x.id}`} onClick={e => e.stopPropagation()} className="truncate font-medium hover:text-primary">{x.title}</Link>{x.data_mode === 'demo' && <Badge tone="warn">{t('Demo data')}</Badge>}</div>
+                        <div className="flex items-center gap-2"><Link to={`/tenders/${x.id}`} onClick={e => e.stopPropagation()} className="truncate font-medium hover:text-primary">{x.title}</Link></div>
                         <div className="truncate text-[12px] text-ink-muted">{x.id} · {x.client}</div>
                       </td>
-                      <td className="td whitespace-nowrap text-[13px] text-ink-muted">{x.source.replace(" (sample)", "").replace(" (team contract example)", "")}</td>
+                      <td className="td whitespace-nowrap text-[13px] text-ink-muted">{sourceLabel(x)}</td>
                       <td className="td"><div className="flex items-center gap-2"><div className="h-1.5 w-16 overflow-hidden rounded-full bg-canvas"><div className="h-full rounded-full bg-primary" style={{ width: `${x.relevance}%` }} /></div><span className="text-[12px] font-medium">{x.relevance}%</span></div></td>
                       <td className="td"><ScoreRing value={a?.fit_score.overall ?? null} size={40} /></td>
                       <td className="td whitespace-nowrap"><div className={d == null || d < 0 || closed ? 'text-ink-muted' : cx('font-medium', d <= 7 && 'text-warn-ink')}>{deadlineLabel(d)}</div>{d != null && <div className="text-[12px] text-ink-muted">{fmtDate(x.deadline)}</div>}</td>

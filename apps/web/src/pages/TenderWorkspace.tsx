@@ -9,6 +9,7 @@ import {
   Avatar, Badge, Bar, Card, CardHeader, Chips, CoverageBadge, ConfirmDialog, cx, DeckBadge, Donut, Empty, ErrorNote, fitTone, Loading, SidePanel, statusTone, tabPanel, Tabs, Tip,
 } from '../components/ui'
 import {
+  sourceHref, sourceLabel,
   analysisFor, daysLeft, deadlineLabel, draftProposal, fmtDate, originLabel, personRole, rememberTender, statusLabel, tenderById, TENDERS_CHANGED,
   withDeck, type Analysis, type Decision, type Match, type Status, type Tender,
 } from '../lib/data'
@@ -81,7 +82,7 @@ export default function TenderWorkspace() {
           <Fact icon={CalendarDays} label="Deadline" value={<span>{d == null ? deadlineLabel(d) : `${fmtDate(t.deadline)} · ${deadlineLabel(d).toLowerCase()}`}</span>} />
           <Fact icon={Target} label="Sector" value={t.sector} />
           <Fact icon={Banknote} label="Budget" value={t.budget} />
-          <Fact icon={Globe2} label="Source" value={<a className="inline-flex items-center gap-1 text-primary" href={t.source_url} target="_blank" rel="noreferrer">{t.source}<ExternalLink size={12} /></a>} />
+          <Fact icon={Globe2} label="Source" value={<a className="inline-flex items-center gap-1 text-primary" href={sourceHref(t)} target="_blank" rel="noreferrer">{sourceLabel(t)}<ExternalLink size={12} /></a>} />
           <Fact icon={Sparkles} label="Relevance" value={`${t.relevance}%`} />
         </dl>
       </Card>
@@ -898,7 +899,7 @@ function DeckForm({ t, input, enabled, failed, onCancel, onStarted }: {
         <GateList title="Obligations of the notice not in the matrix (never checked)" items={obligations} />
         {!blocking.length && !gaps.length && !obligations.length && <p className="flex items-center gap-2 text-sm text-brand-deep"><CheckCircle2 size={18} />No blocking gap, knowledge gap or unchecked obligation.</p>}
         {demo.length > 0 && <p className="flex gap-2 rounded-ctl bg-warn-soft px-3 py-2 text-[13px] text-warn-ink"><AlertTriangle size={16} className="mt-0.5 shrink-0" />
-          <span>Rows proved only by fictional demo records: {demo.join(', ')}.{adapter ? '' : ' The studio\'s copy came without the n8n adapter: the deck may present them as references.'}</span></p>}
+          <span>No past company project proves: {demo.join(', ')}.{adapter ? '' : ' The studio\'s copy came without the n8n adapter: the deck may present them as references.'}</span></p>}
         {adapter && <p className="flex gap-2 text-[13px] text-ink-muted"><Info size={16} className="mt-0.5 shrink-0" />
           {dropped.length ? `Removed by n8n from the studio's copy (demo records, weak proofs): ${dropped.join(', ')}.` : 'n8n removed nothing from the studio\'s copy.'}</p>}
       </div>

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Boxes, Briefcase, Building2, CheckCircle2, Layers, Plus, Search, UserRound, Wrench } from 'lucide-react'
+import { Boxes, Briefcase, Building2, CheckCircle2, FileUp, Layers, Plus, Search, UserRound, Wrench } from 'lucide-react'
 import { Avatar, Badge, Card, Empty, ErrorNote, Loading, Pending, SidePanel, tabPanel, Tabs } from '../components/ui'
 import { personName, personRole, type Doc, type RecordItem } from '../lib/data'
-import { documents, errorText, peek, records as fetchRecords, saveRecord, type LoadState } from '../lib/api'
+import { addCv, cvStatus, extractCv, type CvProfile, documents, errorText, peek, records as fetchRecords, saveRecord, type LoadState } from '../lib/api'
 
 type Kind = 'people' | 'past_project' | 'tech_stack' | 'tool' | 'client_portfolio'
 const KINDS: { id: Kind; label: string; icon: typeof UserRound }[] = [
@@ -22,6 +22,8 @@ export default function Knowledge() {
   const [state, setState] = useState<LoadState>(seen ? 'ready' : 'loading')
   const [loadError, setLoadError] = useState('')
   const [adding, setAdding] = useState(false)
+  const [addingCv, setAddingCv] = useState(false)
+  const [cvIndexing, setCvIndexing] = useState('')
   const [error, setError] = useState('')
   // Until the RAG service answers, the counts and the list show a loading state, never "0" / "Nothing found".
   const load = useCallback((quiet = false) => {
@@ -36,6 +38,15 @@ export default function Knowledge() {
     })
   }, [])
   useEffect(() => load(seen !== null), [load, seen])
+  // after a CV upload the RAG rebuilds its indexes (a few minutes): the list refreshes when it is done
+  useEffect(() => {
+    if (!cvIndexing) return
+    const t = setInterval(() => cvStatus().then(s => {
+      if (s.status === 'done') { setCvIndexing(''); load(true) }
+      if (s.status === 'failed') { setCvIndexing(''); setLoadError(s.error || 'Indexing the CV failed.') }
+    }).catch(() => undefined), 5000)
+    return () => clearInterval(t)
+  }, [cvIndexing, load])
   const match = (o: object) => JSON.stringify(o).toLowerCase().includes(q.toLowerCase())
   const list = useMemo(() => kind === 'people' ? livePeople.filter(match) : liveRecords.filter(r => r.type === kind).filter(match), [kind, q, livePeople, liveRecords])
   const count = (k: Kind) => state === 'loading' ? <Pending className="h-[22px]" /> : state === 'error' ? '–'
@@ -46,7 +57,10 @@ export default function Knowledge() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div><h1 className="text-[28px] font-semibold tracking-tight">Knowledge base</h1><p className="mt-1 text-sm text-ink-muted">Everything the matching can use as proof.</p></div>
-        {kind === 'people' ? <span className="text-[13px] text-ink-muted">CVs are read-only</span> : <button className="btn-primary" onClick={() => { setError(''); setAdding(true) }}><Plus size={16} />Add {({ past_project: 'project', tech_stack: 'tech stack', tool: 'tool', client_portfolio: 'client' } as Record<string, string>)[kind]}</button>}
+        {kind === 'people' ? <div className="flex items-center gap-3">
+          {cvIndexing && <span className="text-[13px] text-ink-muted">Indexing {cvIndexing}…</span>}
+          <button className="btn-primary" disabled={!!cvIndexing} onClick={() => { setError(''); setAddingCv(true) }}><FileUp size={16} />Add CV</button>
+        </div> : <button className="btn-primary" onClick={() => { setError(''); setAdding(true) }}><Plus size={16} />Add {({ past_project: 'project', tech_stack: 'tech stack', tool: 'tool', client_portfolio: 'client' } as Record<string, string>)[kind]}</button>}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
@@ -68,10 +82,18 @@ export default function Knowledge() {
           {state === 'loading' ? <Loading text="Loading the knowledge base…" /> :
             state === 'error' ? <ErrorNote message={`Could not load the knowledge base from the RAG service: ${loadError}`} onRetry={() => load()} /> :
             list.length === 0 ? (q ? <Empty icon={Boxes} title="Nothing found" text="Change the search." />
-              : <Empty icon={Boxes} title={`No ${label} yet`} text={kind === 'people' ? 'CVs come from data/cvs.' : 'Add a record to make it available for matching.'} />) :
+              : <Empty icon={Boxes} title={`No ${label} yet`} text={kind === 'people' ? 'Add a CV to make the person available for matching.' : 'Add a record to make it available for matching.'} />) :
             kind === 'people' ? <PeopleGrid list={list as Doc[]} onOpen={setPerson} /> : <RecordGrid kind={kind} list={list as RecordItem[]} people={livePeople} onOpen={setRecord} />}
         </div>
       </Card>
+
+      <SidePanel open={addingCv} onClose={() => setAddingCv(false)} title="Add a CV" subtitle={<span className="text-[13px] text-ink-muted">PDF, up to 10 MB. The CV is read automatically; check the fields, then it is indexed for matching.</span>}>
+        <AddCvForm error={error} onCancel={() => setAddingCv(false)} onAdd={async (file, profile) => {
+          setError('')
+          try { const r = await addCv(profile.name, file, profile); setAddingCv(false); setCvIndexing(r.file) }
+          catch (err) { setError(errorText(err, 'Could not add the CV.')) }
+        }} />
+      </SidePanel>
 
       <SidePanel open={!!person} onClose={() => setPerson(null)} title={person && personName(person.title)} subtitle={person && <span className="text-[13px] text-ink-muted">{personRole(person.title)}</span>}>
         {person && <PersonDetail d={person} />}
@@ -201,4 +223,81 @@ function RecordForm({ kind, onSaved, onError }: { kind: Exclude<Kind, 'people'>;
     <label className="block"><span className="mb-1.5 block text-[13px] font-medium">Use cases</span><textarea className="input h-auto py-2" rows={3} value={useCases} onChange={e => setUseCases(e.target.value)} /></label>
     <div className="flex gap-2"><button className="btn-secondary flex-1" disabled={busy} onClick={() => submit('draft')}>Save draft</button><button className="btn-primary flex-1" disabled={busy} onClick={() => submit('index')}>Save and index</button></div>
   </div>
+}
+
+const SENIORITY: [CvProfile['seniority'], string][] = [['', 'Not set'], ['junior', 'Junior (0–2 years)'], ['mid', 'Mid-level (3–4 years)'], ['senior', 'Senior (5+ years)']]
+const FIELDS = ['web', 'mobile', 'devops', 'cloud', 'data', 'bi', 'ai', 'crm', 'erp', 'security', 'project management']
+const EMPTY_CV: CvProfile = { name: '', title: '', seniority: '', years: null, fields: [], roles: [], skills: [], certifications: [], sectors: [], languages: [], education: [] }
+const list = (v: string) => v.split(',').map(x => x.trim()).filter(Boolean)
+
+// Step 1: the PDF is read by the CV extractor and the fields are filled in. Step 2: the person checks or completes
+// them (by hand when the extraction failed), then the CV is saved with what they confirmed.
+function AddCvForm({ error, onCancel, onAdd }: { error: string; onCancel: () => void; onAdd: (file: File, profile: CvProfile) => Promise<void> }) {
+  const [file, setFile] = useState<File | null>(null)
+  const [cv, setCv] = useState<CvProfile>(EMPTY_CV)
+  const [step, setStep] = useState<'file' | 'reading' | 'check'>('file')
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const set = <K extends keyof CvProfile>(k: K, v: CvProfile[K]) => setCv(c => ({ ...c, [k]: v }))
+  const fileOk = !!file && file.type === 'application/pdf' && file.size <= 10 * 1024 * 1024
+  const ok = fileOk && cv.name.trim().length >= 3
+
+  const read = async (f: File | null) => {
+    setFile(f); setNote(null)
+    if (!f || f.type !== 'application/pdf' || f.size > 10 * 1024 * 1024) return
+    setStep('reading')
+    try {
+      const x = await extractCv(f)
+      setCv({ name: x.name, title: x.title, seniority: x.seniority, years: x.years, fields: x.fields, roles: x.roles, skills: x.skills,
+        certifications: x.certifications, sectors: x.sectors, languages: x.languages, education: x.education })
+      setNote(x.ok ? { ok: true, text: `Read from the CV (${x.sections_found.join(', ') || 'no sections'}). Check every field before adding.` }
+        : { ok: false, text: x.error || 'The CV could not be read automatically. Fill in the fields by hand.' })
+    } catch {
+      setCv(EMPTY_CV)
+      setNote({ ok: false, text: 'The CV extractor is not reachable. Fill in the fields by hand.' })
+    }
+    setStep('check')
+  }
+
+  return (
+    <form className="space-y-4" onSubmit={async e => { e.preventDefault(); if (!ok || !file) return; setBusy(true); await onAdd(file, { ...cv, name: cv.name.trim() }); setBusy(false) }}>
+      <label className="block"><span className="mb-1.5 block text-[13px] font-medium">CV (PDF)</span>
+        <input className="input py-1.5" type="file" accept="application/pdf" onChange={e => read(e.target.files?.[0] ?? null)} /></label>
+      {file && file.type !== 'application/pdf' && <p className="text-[13px] text-bad-ink">Only PDF files are accepted.</p>}
+      {file && file.size > 10 * 1024 * 1024 && <p className="text-[13px] text-bad-ink">The PDF is larger than 10 MB.</p>}
+      {step === 'reading' && <p className="text-[13px] text-ink-muted">Reading the CV…</p>}
+      {note && <p className={`rounded-ctl px-3 py-2 text-[13px] ${note.ok ? 'bg-primary-soft text-primary' : 'bg-warn-soft text-warn-ink'}`}>{note.text}</p>}
+
+      <fieldset disabled={step !== 'check'} className="space-y-4 disabled:opacity-50">
+        <div className="grid grid-cols-2 gap-3">
+          <label className="block"><span className="mb-1.5 block text-[13px] font-medium">Full name</span>
+            <input className="input" value={cv.name} onChange={e => set('name', e.target.value)} placeholder="e.g. Sara Ben Ali" /></label>
+          <label className="block"><span className="mb-1.5 block text-[13px] font-medium">Job title</span>
+            <input className="input" value={cv.title} onChange={e => set('title', e.target.value)} placeholder="e.g. Data Engineer" /></label>
+          <label className="block"><span className="mb-1.5 block text-[13px] font-medium">Seniority</span>
+            <select className="input" value={cv.seniority} onChange={e => set('seniority', e.target.value as CvProfile['seniority'])}>
+              {SENIORITY.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+          <label className="block"><span className="mb-1.5 block text-[13px] font-medium">Years of experience</span>
+            <input className="input" type="number" min={0} max={60} value={cv.years ?? ''} onChange={e => set('years', e.target.value === '' ? null : Number(e.target.value))} /></label>
+        </div>
+        <div><span className="mb-1.5 block text-[13px] font-medium">Fields of experience</span>
+          <div className="flex flex-wrap gap-2">{FIELDS.map(f => (
+            <button type="button" key={f} onClick={() => set('fields', cv.fields.includes(f) ? cv.fields.filter(x => x !== f) : [...cv.fields, f])}
+              className={`rounded-full border px-3 py-1 text-[13px] ${cv.fields.includes(f) ? 'border-primary bg-primary-soft text-primary' : 'border-line text-ink-muted'}`}>{f}</button>
+          ))}</div></div>
+        <label className="block"><span className="mb-1.5 block text-[13px] font-medium">Certifications <span className="font-normal text-ink-muted">(from the Certifications section, comma separated)</span></span>
+          <input className="input" value={cv.certifications.join(', ')} onChange={e => set('certifications', list(e.target.value))} placeholder="e.g. PMP, AZ-900" /></label>
+        <label className="block"><span className="mb-1.5 block text-[13px] font-medium">Skills <span className="font-normal text-ink-muted">(comma separated)</span></span>
+          <textarea className="input min-h-[72px]" value={cv.skills.join(', ')} onChange={e => set('skills', list(e.target.value))} placeholder="e.g. python, power bi, airflow" /></label>
+        <label className="block"><span className="mb-1.5 block text-[13px] font-medium">Languages <span className="font-normal text-ink-muted">(comma separated)</span></span>
+          <input className="input" value={cv.languages.join(', ')} onChange={e => set('languages', list(e.target.value))} placeholder="e.g. French, English, Arabic" /></label>
+      </fieldset>
+
+      {error && <ErrorNote message={error} />}
+      <div className="flex justify-end gap-2">
+        <button type="button" className="btn-secondary" onClick={onCancel}>Cancel</button>
+        <button className="btn-primary" disabled={!ok || busy || step !== 'check'}><FileUp size={16} />{busy ? 'Uploading…' : 'Add CV'}</button>
+      </div>
+    </form>
+  )
 }

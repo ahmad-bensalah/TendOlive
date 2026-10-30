@@ -10,6 +10,7 @@ import Knowledge from './pages/Knowledge'
 import { Proposals, Quality, Settings } from './pages/Other'
 import DeckView from './pages/DeckView'
 import Templates from './pages/Templates'
+import Pricing from './pages/Pricing'
 import { lang, LANG_CHANGED } from './lib/i18n'
 
 /** The app, drawn again from scratch in the new language when the language changes (the address is kept). */
@@ -30,6 +31,7 @@ function App() {
           <Route path="knowledge" element={<Knowledge />} />
           <Route path="proposals" element={<Proposals />} />
           <Route path="templates" element={<Templates />} />
+          <Route path="pricing" element={<Pricing />} />
           <Route path="decks/:deckId" element={<DeckView />} />
           <Route path="quality" element={<Quality />} />
           <Route path="settings" element={<Settings />} />

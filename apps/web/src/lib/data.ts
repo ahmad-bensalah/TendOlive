@@ -32,6 +32,22 @@ export interface Analysis {
   fit_score: Record<string, number | null>
   team_proposal: Team | null; knowledge_gaps: Gap[]; knowledge_counts: Record<string, number>; warnings: string[]
 }
+/** The source shown to people. The synthetic demo tenders show the portal each would really be published on, marked
+ * as simulated: BOAMP for French buyers, TUNEPS for Tunisian ones. Real sources are shown as they are. */
+export function sourceLabel(t: { source: string; country?: string }): string {
+  const s = t.source.replace(' (sample)', '').replace(' (team contract example)', '')
+  if (s !== 'demo') return s
+  const c = (t.country || '').toUpperCase()
+  return c === 'TN' || c === 'TUNISIA' || c === 'TUNISIE' ? 'tuneps' : 'boamp'
+}
+
+/** Where the Source link goes: the tender's own notice, or for a simulated tender the home page of the portal it is
+ * modelled on (no notice of its own exists). */
+export function sourceHref(t: { source: string; country?: string; source_url: string }): string {
+  if (t.source !== 'demo') return t.source_url
+  return sourceLabel(t) === 'tuneps' ? 'https://www.tuneps.tn/' : 'https://www.boamp.fr/'
+}
+
 export interface Tender {
   id: string; title: string; client: string; sector: string; country: string; source: string; source_url: string
   published: string; deadline: string; budget: string; relevance: number; status: TenderStatus; summary: string
@@ -200,7 +216,7 @@ export const withDeck = (status: TenderStatus, deckStatus?: string | null): Tend
 export const isOpen = (status: TenderStatus) => status === 'review' || status === 'bid' || status === 'proposal'
 
 const ORIGIN_LABEL: Record<string, string> = {
-  cv_document: 'CV evidence', user_entered: 'Company record', demo: 'Demo sample',
+  cv_document: 'CV evidence', user_entered: 'Company record', demo: 'Sample record',
 }
 /** The basis of a claim; an unknown origin is shown as it is. */
 export const originLabel = (origin: string) => ORIGIN_LABEL[origin] ? t(ORIGIN_LABEL[origin]) : origin

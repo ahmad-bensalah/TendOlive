@@ -25,7 +25,7 @@ The tender tabs (overview, requirements, prospect, market) and the deck page are
 | Path | Role |
 |---|---|
 | [src/main.tsx](src/main.tsx) | Routes |
-| [src/pages/](src/pages/) | `Dashboard`, `Tenders`, `TenderWorkspace` (one tender), `Knowledge`, `DeckView`, `Templates`, `Other` (Proposals, Quality, Settings) |
+| [src/pages/](src/pages/) | `Dashboard`, `Tenders`, `TenderWorkspace` (one tender), `Knowledge` (with Add CV), `DeckView`, `Templates`, `Pricing`, `Other` (Proposals, Quality, Settings) |
 | [src/lib/api.ts](src/lib/api.ts) | RAG client; [studio.ts](src/lib/studio.ts) and [refine.ts](src/lib/refine.ts) call the studio and n8n |
 | [src/components/](src/components/) | Layout and shared UI |
 
@@ -36,4 +36,4 @@ docker compose build web      # tsc -b (strict) then vite build
 npm install && npm run dev    # local development; expects the RAG on 127.0.0.1:8001
 ```
 
-Design notes: [docs/design/Product_UX_and_Design_System.md](../../docs/design/Product_UX_and_Design_System.md).
+Architecture and API: [docs/architecture.md](../../docs/architecture.md), [docs/integration-and-api.md](../../docs/integration-and-api.md).

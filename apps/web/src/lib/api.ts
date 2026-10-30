@@ -238,6 +238,35 @@ export type RecordPayload = {
   action: 'draft' | 'index'
 }
 
+export type CvProfile = {
+  name: string; title: string; seniority: '' | 'junior' | 'mid' | 'senior'; years: number | null
+  fields: string[]; roles: string[]; skills: string[]; certifications: string[]; sectors: string[]
+  languages: string[]; education: string[]
+}
+export type CvExtraction = CvProfile & { ok: boolean; error?: string; missing: string[]; sections_found: string[]; years_source: string | null }
+
+async function base64Of(file: File): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(binary)
+}
+
+/** Reads a PDF CV section by section (the RAG's cv_extract.py) to fill the Add CV form. */
+export async function extractCv(file: File): Promise<CvExtraction> {
+  return request('/api/cvs/extract', { method: 'POST', body: JSON.stringify({ content_base64: await base64Of(file) }) })
+}
+
+/** Adds a PDF CV to knowledge-base/cvs with the fields checked in the form; the RAG reindexes in the background (cvStatus). */
+export async function addCv(name: string, file: File, profile: Partial<CvProfile> = {}): Promise<{ file: string; status: string }> {
+  forget('/api/documents')
+  return request('/api/cvs', { method: 'POST', body: JSON.stringify({ name, content_base64: await base64Of(file), profile }) })
+}
+
+export async function cvStatus(): Promise<{ status: 'idle' | 'indexing' | 'done' | 'failed'; file: string | null; error: string | null }> {
+  return request('/api/cvs/status')
+}
+
 export async function saveRecord(payload: RecordPayload): Promise<{ record: RecordItem }> {
   forget('/api/records', '/api/documents')
   return request<{ record: RecordItem }>('/api/records', {
@@ -257,4 +286,41 @@ export async function updateRecord(id: string, payload: RecordPayload): Promise<
 export async function deleteRecord(id: string, confirmLinks = false): Promise<void> {
   forget('/api/records', '/api/documents')
   await request(`/api/records/${encodeURIComponent(id)}?confirm_links=${confirmLinks}`, { method: 'DELETE' })
+}
+
+// ---- OliveSoft pricing (knowledge-base/pricing/pricing.json): the deck's budget slide is priced from it
+
+export type Seniority = 'junior' | 'mid' | 'senior'
+export interface CloudItem { label: string; unit: 'hour' | 'gb_month'; price: number }
+export interface CloudProvider { label: string; region: string; currency: 'EUR' | 'USD'; source: string; date: string; items: Record<string, CloudItem> }
+export interface LlmModel { label: string; provider: string; input_per_1m: number; output_per_1m: number; source: string }
+export interface Pricing {
+  currency: string
+  status: string
+  last_updated: string
+  usd_per_eur: { value: number; date: string; source: string }
+  workdays_per_week: number
+  support_percent_of_build: number
+  contingency_percent: number
+  margin_percent: number
+  day_rates: Record<string, Record<Seniority, number>>
+  staffing: Record<string, Seniority>
+  default_cloud: string
+  hours_per_month: number
+  cloud: Record<string, CloudProvider>
+  llm: { currency: string; date: string; models: Record<string, LlmModel>; default_model: string }
+  [key: string]: unknown
+}
+export interface PriceReport { updated: string[]; missing: string[]; error: string | null }
+
+export async function pricing(): Promise<Pricing> {
+  return request<Pricing>('/api/pricing')
+}
+
+export async function savePricing(p: Pricing): Promise<Pricing> {
+  return request<Pricing>('/api/pricing', { method: 'PUT', body: JSON.stringify(p) })
+}
+
+export async function refreshPricing(): Promise<{ pricing: Pricing; report: Record<string, PriceReport> }> {
+  return request('/api/pricing/refresh', { method: 'POST' })
 }

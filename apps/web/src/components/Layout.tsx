@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useReducer, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { FileText, Gauge, LayoutDashboard, LayoutTemplate, Library, Moon, Presentation, Search, Settings, Sun } from 'lucide-react'
+import { Euro, FileText, Gauge, LayoutDashboard, LayoutTemplate, Library, Moon, Presentation, Search, Settings, Sun } from 'lucide-react'
 import { cx } from './ui'
 import { allTenders, daysLeft, isOpen, TENDERS_CHANGED } from '../lib/data'
 import { lang, LANGS, plural, setLang, t } from '../lib/i18n'
@@ -12,6 +12,7 @@ const NAV = [
   { to: '/knowledge', label: 'Knowledge base', icon: Library },
   { to: '/proposals', label: 'Proposals', icon: Presentation },
   { to: '/templates', label: 'Templates', icon: LayoutTemplate },
+  { to: '/pricing', label: 'Pricing', icon: Euro },
   { to: '/quality', label: 'Quality', icon: Gauge },
 ]
 
