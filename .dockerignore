@@ -7,3 +7,10 @@
 **/.venv
 **/__pycache__
 **/*.log
+
+# editor and OS files
+.vscode
+.idea
+.DS_Store
+.trunk
+graphify-out

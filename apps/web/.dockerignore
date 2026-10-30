@@ -4,3 +4,8 @@ tsconfig.tsbuildinfo
 *.log
 Dockerfile
 .dockerignore
+
+# editor and OS files
+.vscode
+.idea
+.DS_Store

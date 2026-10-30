@@ -55,3 +55,4 @@ services/proposal-studio/agents/.cache/
 # personal LinkedIn exports: never in the repository
 knowledge-base/Profile*.pdf
 knowledge-base/just some profile*/
+.trunk/

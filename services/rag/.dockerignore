@@ -10,3 +10,11 @@ tenders.tmp
 *.log
 Dockerfile
 .dockerignore
+
+# editor and OS files
+.vscode
+.idea
+.DS_Store
+.ruff_cache
+benchmark/independent/predictions.json
+benchmark/independent/independent_evaluation_results.xlsx

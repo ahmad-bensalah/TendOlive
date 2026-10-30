@@ -18,3 +18,10 @@ agents/registry
 agents/.cache
 Dockerfile
 .dockerignore
+
+# editor and OS files
+.vscode
+.idea
+.DS_Store
+.pytest_cache
+.ruff_cache
