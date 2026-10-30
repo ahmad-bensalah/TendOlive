@@ -128,9 +128,16 @@ A full exported deck is in [docs/samples/](docs/samples/) as [PPTX](docs/samples
 [PDF](docs/samples/sample-deck.pdf). [docs/evaluation-report.md §4](docs/evaluation-report.md#4-deck-quality) reviews
 it, including what a reviewer still has to fix. All screenshots: [docs/screenshots/](docs/screenshots/).
 
-| Title slide | Executive summary | Implementation plan |
-|---|---|---|
-| ![Title slide of the sample deck](docs/samples/sample-deck-p01-title.png) | ![Executive summary slide](docs/samples/sample-deck-p04-context.png) | ![Implementation plan slide with a generated Gantt chart](docs/samples/sample-deck-p13-plan.png) |
+<table>
+<tr>
+<th width="33%">Title slide</th><th width="33%">Executive summary</th><th width="33%">Implementation plan</th>
+</tr>
+<tr>
+<td width="33%"><img src="docs/samples/sample-deck-p01-title.png" alt="Title slide of the sample deck" width="100%"></td>
+<td width="33%"><img src="docs/samples/sample-deck-p04-context.png" alt="Executive summary slide" width="100%"></td>
+<td width="33%"><img src="docs/samples/sample-deck-p13-plan.png" alt="Implementation plan slide with a generated Gantt chart" width="100%"></td>
+</tr>
+</table>
 
 ## Engineering choices worth a look
 
