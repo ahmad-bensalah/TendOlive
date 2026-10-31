@@ -37,7 +37,8 @@ prints the results table below. Exit code 0 = every case passes or is a listed k
 
 ## Result (2026-10-20, after the gap fixes, the key partners and their review)
 
-**223 cases: 223 pass, 0 known gaps, 0 unexpected failures.**
+**223 cases: 223 pass, 0 known gaps, 0 unexpected failures.** On 2026-10-31 the suite gained the 24 cases of the Microsoft
+Teams chat (area "Teams chat", [below](#teams-chat-2026-10-31)): **247 cases, 247 pass.**
 
 | area | cases | pass | known gaps | nodes exercised |
 |---|---|---|---|---|
@@ -117,6 +118,34 @@ contracts, and nothing else (cases 220 to 223):
   Ministère de l'Intérieur: the 6 consultancies of "AOO AMOA SI" first; Métropole européenne de Lille: 8 IT suppliers
   (market study only, not researched); OPPIC: the non-IT winners of its BOAMP notices (the market tools found no contract of
   its own); City'up: none (no award notice nor contract of its own found).
+
+## Teams chat (2026-10-31)
+
+The Code nodes of RFP - Chat and RFP - Chat Tools (`dist/RFP - Chat.json`, `dist/RFP - Chat Tools.json`) and Main's Teams
+Alerts, on hand-made bot requests; the RAG service and the studio are stubbed (`HTTP`, no network). Design and contracts:
+[teams-bot.md](teams-bot.md).
+
+| case | expected handling | node |
+|---|---|---|
+| Empty message; very long message (1 500 characters); control and invisible characters | answered by code (how to ask; the length, refused, never cut); cleaned before routing | Check message |
+| help / aide, reader or approver | the command list in the user's language, and whether they may run actions | Check message |
+| Fixed commands ("top tenders", "Status") | ONE tool each, no model | Check message |
+| French and English questions | the language of the words wins over the Teams locale ("details" is English); the agent gets LANGUAGE, TODAY, whether the user may act | Check message |
+| Card buttons (no-bid without / with a reason, generate deck, an unknown button) | no-bid asks for its reason; one tool with the bot's can_act; unknown refused | Check message |
+| Unknown tender id; a tender named by words (one match, two matches) | ok false with a hint to list the tenders; one match used, several listed as candidates | Chat Tools |
+| Tool failure (RAG down, HTTP 500) | ok false with a plain reason, no stack trace | Chat Tools |
+| list_tenders | open ones only, best fit first, the demo one flagged with a note to say "demo" | Chat Tools |
+| Actions need an approver; refine slide numbers; no-bid needs a reason | refused before any call; slide 5 of the editor = index 4, the title slide refused; PUT decision with the reason | Chat Tools |
+| search_knowledge | people and certifications sent to /retrieve as team needs, the rest as technical | Chat Tools |
+| Agent names an id no tool returned; agent invents a number; agent cites a document no tool returned (a real qwen3:4b answer); injection inside a tender | the line is removed (with a note); real figures stay; the cards come from the tool results | Check answer |
+| Model rate limit (429) | a short "busy" sentence flagged busy (the bot retries once), no raw error | Check answer |
+| Markdown and a started deck | headings, bold and table rules dropped; the deck handed to Watch deck; the audit entry kept | Check answer |
+| Button answers | fixed sentences in the user's language, cards from the result | Answer command |
+| Watching a deck (done, failed, studio down) | the deck card with its link for the bot's /notify, in the conversation that asked | Watch deck |
+| Teams alerts after Main (off, on) | off: nothing sent, the count told; on: one card per fit tender in rank order, at most 5, too late skipped, demo labelled | Teams Alerts |
+
+What it cannot check: a name or a word the agent invents ("X won the contract") when it carries no id and no number; the
+real model's choice of tools (tried live with the simulator: [teams-bot.md §10](teams-bot.md#10-verified-and-not-verified)).
 
 ## Where the other tests fit
 

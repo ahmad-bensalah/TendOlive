@@ -2012,6 +2012,90 @@
     },
     {
       "parameters": {
+        "jsCode": "// ============================================================================\n// Teams Alerts (optional, off by default: TEAMS_NOTIFY in .env, patched by n8n/init/init.js). After Rank & Export: one Adaptive\n// Card per ranked tender whose fit is high or medium and whose deadline is not too close, posted by the Teams bot in its alert\n// conversation (services/teams-bot, POST /notify, credential \"Teams bot notify key\"). The card's facts are the ranked row's;\n// its buttons are Open tender | Generate deck | No-bid. At most MAX_ALERTS a run (the best ranked ones).\n// ============================================================================\nconst TEAMS_NOTIFY = false;                                         // patched by n8n/init/init.js (TEAMS_NOTIFY=true)\nconst BOT_NOTIFY_URL = 'http://host.docker.internal:3978/notify';  // patched by n8n/init/init.js (the teams-bot service)\nconst WEB_APP_URL = 'http://localhost:5173';                       // patched by n8n/init/init.js (TEAMS_WEB_APP_URL)\nconst MAX_ALERTS = 5;\n\nconst rows = $input.all().map(i => i.json).filter(r => r && r.tender_id && r.rank !== '' && r.rank != null && !r.status);\nconst fit = rows.filter(r => (r.fit === 'high' || r.fit === 'medium') && !r.too_late).sort((a, b) => Number(a.rank) - Number(b.rank));\nif (!TEAMS_NOTIFY) return [{ json: { _notify: false, note: `Teams alerts off (TEAMS_NOTIFY): ${fit.length} fit tender(s) not posted` } }];\nif (!fit.length) return [{ json: { _notify: false, note: 'no fit tender in this run: nothing posted to Teams' } }];\n\nconst num = v => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v));\nreturn fit.slice(0, MAX_ALERTS).map(r => {\n  const demo = /\\bdemo\\b/i.test(String(r.source || ''));\n  const data = {\n    tender_id: r.tender_id, title: String(r.title || '').slice(0, 140), buyer: String(r.buyer || '').slice(0, 80) || null, demo, source: r.source || null,\n    deadline: r.deadline || null, days_left: num(r.days_left), budget: r.estimated_value || null, fit_level: r.fit, rank: Number(r.rank),\n    fit: num(r.rag_fit_overall), covered: num(r.rag_covered), partial: num(r.rag_partial), missing: num(r.rag_missing), mandatory_missing: num(r.rag_mandatory_missing),\n    market: r.market_budget_median ? { low: num(r.market_budget_low), mid: num(r.market_budget_median), high: num(r.market_budget_high), currency: r.market_budget_currency || null } : null,\n    reason: String(r.fit_reason || '').slice(0, 240) || null, url: `${WEB_APP_URL}/tenders/${encodeURIComponent(r.tender_id)}`, notice_url: r.source_url || null,\n  };\n  const text = `New ${r.fit}-fit tender${demo ? ' (demo)' : ''}: ${data.title}${data.deadline ? ` (deadline ${data.deadline})` : ''}`;\n  return { json: { _notify: true, notifyUrl: BOT_NOTIFY_URL, body: { kind: 'alert', text, language: r.language || 'en', cards: [{ type: 'tender', data: { ...data, alert: true } }] } } };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6588,
+        1120
+      ],
+      "id": "47bfff2c-246a-4a50-a2f1-da7538bc6439",
+      "name": "Teams Alerts",
+      "notes": "Optional (TEAMS_NOTIFY in .env, off by default): one card per fit tender, posted by the Teams bot (services/teams-bot)."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "275b37b7-a181-41aa-a682-6b98098361f0",
+              "leftValue": "={{ $json._notify }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        6812,
+        1120
+      ],
+      "id": "3b4977a1-2141-4912-ac07-d23ef53e049c",
+      "name": "Notify?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.notifyUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 15000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1000
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        7036,
+        1040
+      ],
+      "id": "41f1d59a-25b3-47ec-a4de-1299d06b9673",
+      "name": "Notify Teams",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "rfpTeamsNotify01",
+          "name": "Teams bot notify key"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "notes": "POST /notify of the Teams bot (credential \"Teams bot notify key\", header X-Notify-Key): the bot posts the card in its alert conversation."
+    },
+    {
+      "parameters": {
         "fromEmail": "pipeline@example.com",
         "toEmail": "you@example.com",
         "subject": "={{ \"RFP pipeline: \" + ($json.has_warnings ? \"WARNINGS\" : \"OK\") }}",
@@ -2765,8 +2849,36 @@
             "node": "Save to Google Sheet",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "Teams Alerts",
+            "type": "main",
+            "index": 0
           }
         ]
+      ]
+    },
+    "Teams Alerts": {
+      "main": [
+        [
+          {
+            "node": "Notify?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify?": {
+      "main": [
+        [
+          {
+            "node": "Notify Teams",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
       ]
     },
     "Build Proposal Input": {

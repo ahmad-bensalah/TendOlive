@@ -6,9 +6,10 @@ images are the ones `docker compose build` makes). `--no-deps` runs one containe
 
 | Suite | Where | Command | What it checks |
 |---|---|---|---|
-| Pipeline edge cases | `n8n/test/edge_cases.js` | `docker run --rm -v "${PWD}/n8n:/w" -w /w node:20-alpine node test/edge_cases.js` | 223 cases on the built Code nodes and wiring of `n8n/dist/` (incomplete tenders, noisy research, missing references, LLM failures, market, run report, hand-off to the studio); under a second. Results and known gaps: [docs/edge-cases.md](../docs/edge-cases.md) |
+| Pipeline edge cases | `n8n/test/edge_cases.js` | `docker run --rm -v "${PWD}/n8n:/w" -w /w node:20-alpine node test/edge_cases.js` | 247 cases on the built Code nodes and wiring of `n8n/dist/` (incomplete tenders, noisy research, missing references, LLM failures, market, run report, hand-off to the studio, and the 24 Teams chat cases); under a second. Results and known gaps: [docs/edge-cases.md](../docs/edge-cases.md) |
 | Studio adapter | `n8n/test/studio_adapter.test.js` | `docker run --rm -v "${PWD}/n8n:/w/n8n" -v "${PWD}/services/proposal-studio:/w/studio:ro" -w /w/n8n -e STUDIO_DIR=/w/studio node:20-alpine node test/studio_adapter.test.js` | our `Adapt for Studio` then the studio's own normaliser on the 10 real proposal inputs of run 3 (fixture in `n8n/test/out/`) |
-| n8n packaging | `n8n/init/init.js check` | `docker compose build n8n` | runs `node build.js` and checks that every Config / Refine Slide patch applies for every `LLM_PROVIDER` and that `n8n/llm.json` matches the model nodes of `build.js` (the build fails otherwise) |
+| n8n packaging | `n8n/init/init.js check` | `docker compose build n8n` | runs `node build.js` and checks that every Config / Refine Slide / Teams chat patch applies for every `LLM_PROVIDER` and that `n8n/llm.json` matches the model nodes of Main and of RFP - Chat (the build fails otherwise) |
+| Teams bot | `services/teams-bot/tests/` | `docker compose run --rm --no-deps teams-bot python -m pytest -q` | 24 tests: mention stripping, buttons, SDK activity / reference round trip, card snapshots, conversation persistence, access control, busy retry, n8n failures, `/notify` auth, idle mode, JWT rejection ([docs/teams-bot.md](../docs/teams-bot.md#9-tests)) |
 | RAG application tests | `services/rag/tests/` | `docker compose run --rm --no-deps rag python -m pytest` | matching rules, records, tenders store, dashboard API, Add CV (`test_add_cv.py`), real CVs (the knowledge base is the bind-mounted `knowledge-base/`). The CV extractor (`rag/cv_extract.py`) has no test yet |
 | Independent evaluation | `services/rag/benchmark/independent/` | `docker compose run --rm --no-deps -v "${PWD}/services/rag/benchmark/independent:/app/rag/benchmark/independent" rag python -m benchmark.independent.evaluate` (the mount keeps the outputs) | the matching on 6 unseen BOAMP tenders against the VERIFIED labels (AI draft checked by a second AI reviewer; 16/20 on 2026-10-30); refuses to report metrics before 15 rows are VERIFIED in `independent_evaluation_dataset.xlsx` ([docs/rag-benchmark.md §11](../docs/rag-benchmark.md#11-independent-evaluation-unseen-tenders)) |
 | RAG benchmark | `services/rag/benchmark/` | `docker compose run --rm --no-deps rag python -m benchmark.run_benchmark --quick` | CV decision checks, graded retrieval set, real tender lines: [docs/rag-benchmark.md](../docs/rag-benchmark.md) |
@@ -24,7 +25,8 @@ After editing `n8n/src/` or `n8n/build.js`, run `node build.js` in `n8n/` before
 
 ## Known results
 
-- Pipeline edge cases: 223 cases, 223 passed (checked on this repository). Studio adapter: 11 inputs, every check passed.
+- Pipeline edge cases: 247 cases, 247 passed (2026-10-31, with the 24 Teams chat cases). Studio adapter: 11 inputs, every
+  check passed. Teams bot: 24 passed.
 - RAG: `tests/test_review_fixes.py::test_tender_inbox_is_ignored_by_git` reads the `.gitignore` of the former CSTAM
   repository root (two folders above the test), which does not exist in the container: it fails here. Skip it with
   `docker compose run --rm --no-deps rag python -m pytest --deselect tests/test_review_fixes.py::test_tender_inbox_is_ignored_by_git`.

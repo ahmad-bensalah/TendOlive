@@ -56,3 +56,6 @@ services/proposal-studio/agents/.cache/
 knowledge-base/Profile*.pdf
 knowledge-base/just some profile*/
 .trunk/
+
+# Teams app package built by services/teams-bot/appPackage/make_package.py (has the bot app id)
+services/teams-bot/appPackage/build/

@@ -44,6 +44,10 @@ This repository automates that chain and leaves the final decisions to a person.
   [tools](docs/screenshots/web-knowledge-tools.png), [clients](docs/screenshots/web-knowledge-clients.png))
 - **References:** the references slide cites OliveSoft's real delivered projects: those of the tender's technologies,
   else those of the department that would deliver it. None when the RAG fit is under 80 %.
+- **Microsoft Teams bot** (optional): ask "top tenders", "do we cover Power BI and 2 data engineers", "gaps of T1teiowa" in
+  a chat or a channel, in English or French; approvers start a deck, refine a slide or record a no-bid from a card, and new
+  fit tenders and finished decks are posted in a channel. A thin bot service (Microsoft 365 Agents SDK) in front of an n8n
+  chat agent whose cards and figures come from code: [docs/teams-bot.md](docs/teams-bot.md).
 
 ## Workflow
 
@@ -234,7 +238,7 @@ docker compose up -d --build    # first build: 10-30 minutes (Python ML packages
 docker compose ps               # wait until rag, proposal-studio and n8n are "healthy"
 ```
 
-The first start builds the RAG index (a few minutes on CPU) and imports and publishes the 13 n8n workflows. Follow it
+The first start builds the RAG index (a few minutes on CPU) and imports and publishes the 15 n8n workflows. Follow it
 with `docker compose logs -f rag n8n`.
 
 | URL (127.0.0.1 only) | Service |
@@ -244,6 +248,7 @@ with `docker compose logs -f rag n8n`.
 | http://localhost:8091 | Proposal studio |
 | http://localhost:8001/docs | RAG API reference |
 | http://localhost:8004/tenders | Demo tenders |
+| http://localhost:3978/health | Teams bot (idle until the Azure Bot values are in `.env`: [docs/teams-bot.md](docs/teams-bot.md)) |
 
 ### Run a demo
 
@@ -263,6 +268,7 @@ with `docker compose logs -f rag n8n`.
 | `PIPELINE_DEMO_MODE` | `false`: real sources only. `true`: demo tenders only. `with`: both |
 | `PIPELINE_PRESET` | `test` (small limits) or `production`. Empty: n8n decides (editor runs use `test`) |
 | `FIRECRAWL_KEY` | Enables the portal sources and buyers' web pages. Without it, the BOAMP API still runs |
+| `BOT_APP_ID`, `BOT_APP_PASSWORD`, `BOT_TENANT_ID`, `BOT_NOTIFY_KEY`, `TEAMS_NOTIFY` | The Microsoft Teams bot (optional): [docs/teams-bot.md](docs/teams-bot.md) |
 | `GCP_BILLING_API_KEY` | Optional. Lets **Update cloud prices** on the Pricing page fetch Google Cloud's Paris prices (Cloud Billing API, free key). Azure prices need no key |
 
 Every setting is documented in [.env.example](.env.example). After changing `.env`, run
@@ -287,7 +293,8 @@ French buyers, TUNEPS for Tunisian ones). Say so when presenting.
 apps/web/                  React + Vite + Tailwind web app (served by nginx in its container)
 services/rag/              RAG service (FastAPI): matching, evidence, team builder, gaps, tender store, benchmark
 services/proposal-studio/  Deck editor, layout engine, PPTX/PDF export, the 6 deck agents and their 9 n8n workflows
-n8n/                       Tender pipeline: src/ (Code nodes) → build.js → dist/ (4 workflows), test/, demo/, init/
+n8n/                       Tender pipeline and Teams chat: src/ (Code nodes) → build.js → dist/ (6 workflows), test/, demo/, init/
+services/teams-bot/        Microsoft Teams bot (Python, M365 Agents SDK): auth, cards, proactive messages; app package
 knowledge-base/            What the RAG reads: cvs/ (19 PDFs), projects/, tech_stacks/, clients/, tools/
 docs/                      Evaluation report, architecture, contracts, benchmark, edge cases, screenshots, sample deck
 tests/README.md            Every test suite and its command
@@ -302,7 +309,7 @@ A teammate wrote the proposal studio as a standalone project. Only a `Dockerfile
 Every suite runs through Docker from the repository root. Two examples:
 
 ```bash
-docker run --rm -v "${PWD}/n8n:/w" -w /w node:20-alpine node test/edge_cases.js   # 223 pipeline edge cases, < 1 s
+docker run --rm -v "${PWD}/n8n:/w" -w /w node:20-alpine node test/edge_cases.js   # 247 edge cases (pipeline + Teams chat), < 1 s
 docker compose run --rm --no-deps rag python -m pytest \
   --deselect tests/test_review_fixes.py::test_tender_inbox_is_ignored_by_git     # RAG application tests
 ```
@@ -348,6 +355,7 @@ Full list: [evaluation report §8](docs/evaluation-report.md#8-known-limitations
 | [docs/rag-service.md](docs/rag-service.md) | Data modes, adding company knowledge, how matching decides |
 | [docs/rag-benchmark.md](docs/rag-benchmark.md) | RAG evaluation: method, ablation, failure analysis, limits |
 | [docs/edge-cases.md](docs/edge-cases.md) | The pipeline's edge-case suite and the gaps it found |
+| [docs/teams-bot.md](docs/teams-bot.md) | The Microsoft Teams bot: architecture, SDK choice, Azure setup, contracts, security, tests |
 | [services/proposal-studio/docs/agents/EVAL_REPORT.md](services/proposal-studio/docs/agents/EVAL_REPORT.md) | The deck agents' own evaluation report (teammate) |
 | [tests/README.md](tests/README.md) | Every test suite and its command |
 | [n8n/README.md](n8n/README.md), [services/rag/README.md](services/rag/README.md), [apps/web/README.md](apps/web/README.md) | Component guides |

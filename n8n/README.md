@@ -2,7 +2,8 @@
 
 The tender pipeline. It finds tenders, analyses them with an LLM and checks the answer in code, researches buyers and
 markets, calls the RAG service, ranks the results and hands the best tenders to the proposal studio. This folder also
-holds the **Refine Slide** webhook behind the web app's "Refine with AI".
+holds the **Refine Slide** webhook behind the web app's "Refine with AI", and **RFP - Chat** / **RFP - Chat Tools**, the brain
+of the Microsoft Teams bot ([docs/teams-bot.md](../docs/teams-bot.md)).
 
 ![RFP - Main in the n8n editor: six coloured stages from tender discovery to the studio hand-off](../docs/screenshots/n8n-main-pipeline.png)
 
@@ -38,7 +39,8 @@ More screenshots: [Agent 6 reviewer](../docs/screenshots/n8n-deck-agent6-reviewe
 |---|---|
 | [src/main/](src/main/) | Code nodes of `RFP - Main`, one file per node. The prefix names the stage: `API`, `URL`, `AN` (analysis), `BU` (buyers), `RG` (RAG), `MK` (market), `EX` (export), `PR` (proposal) |
 | [src/tools/](src/tools/), [src/refine/](src/refine/) | The agents' tool sub-workflows; the Refine Slide nodes |
-| [build.js](build.js) | Builds the 4 workflows in [dist/](dist/) from `src/`. Run it after editing `src/` |
+| [src/chat/](src/chat/) | The Teams chat: Check message (routes by code), the 13 chat tools, Check answer (cards from tool results, unsupported lines removed), Answer command, Watch deck; Main's `TM1_teams_alerts.js` |
+| [build.js](build.js) | Builds the 6 workflows in [dist/](dist/) from `src/`. Run it after editing `src/` |
 | [init/](init/) | Container start: writes credentials from the environment, applies `.env` settings, imports and publishes the workflows |
 | [llm.json](llm.json) | Table mapping each provider to its default model, used by `LLM_PROVIDER` |
 | [demo/](demo/) | Demo tenders (fictional tenders with real public bodies as buyers), served by the `demo-tenders` container |

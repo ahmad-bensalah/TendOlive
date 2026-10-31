@@ -21,6 +21,10 @@ the rules behind the proposal input), [architecture.md](architecture.md) (node-b
 | Studio | n8n `http://n8n:5678` | run the deck agents (generate) and rewrite one slide (regenerate) |
 | n8n deck agents | Studio | progress, publish the finished deck |
 | n8n "RFP - Refine Slide" | n8n (same container) and Studio | regenerate one slide with an instruction, then save it |
+| Microsoft Teams (Azure Bot Service, through a tunnel) | Teams bot `http://localhost:3978/api/messages` | users' messages and card buttons (JWT checked by the bot) |
+| Teams bot | n8n `http://n8n:5678/webhook/cstam/chat` ("RFP - Chat") | every message and button; the reply's text and cards |
+| n8n "RFP - Chat Tools" | RAG, Studio, n8n "RFP - Refine Slide" | the chat tools: tenders, matrix, team, gaps, knowledge search, decks, no-bid |
+| n8n "RFP - Main" (Teams Alerts) and "RFP - Chat" (Watch deck) | Teams bot `http://teams-bot:3978/notify` | proactive cards: new fit tenders, finished decks |
 
 Inside the compose network the services use their names (`rag`, `proposal-studio`, `n8n`, `demo-tenders`). The
 `host.docker.internal` defaults in `n8n/src/` are for a stand-alone n8n; `n8n/init/init.js` replaces them at import and
@@ -161,6 +165,20 @@ instruction (RFP 60, 90 s timeout), Check slide (a slide of placeholders or the 
 The web app closes the embedded editor before the call and reopens it after the answer; otherwise the editor's autosave
 (about every 10 s) would write its old copy over the refined slide.
 
+### 4.6 Microsoft Teams bot
+
+| Method and path | Key | Purpose |
+|---|---|---|
+| Bot `POST /api/messages` | Bot Framework JWT (Azure Bot, single-tenant) | Teams activities; 503 while `BOT_APP_ID` / `BOT_APP_PASSWORD` / `BOT_TENANT_ID` are empty |
+| n8n `POST /webhook/cstam/chat` | `X-API-Key` = `AGENTS_WEBHOOK_KEY` (credential ChatWebhook) | `{text, action, user, locale, conversation, can_act}` → 200 `{text, language, cards, audit, busy}` |
+| Bot `POST /notify` | `X-Notify-Key` = `BOT_NOTIFY_KEY` (credential "Teams bot notify key") | `{conversation_id?, kind, text, language, cards}` → 200 / 401 / 404 / 409 / 502 / 503 |
+| Bot `GET /health` | none | `{status, teams, test_mode, alert_conversation, notify}` (the container health check) |
+| Bot `POST /test/messages`, `GET/DELETE /test/outbox` | `X-Notify-Key` | `BOT_TEST_MODE=1` only: the simulator |
+
+Bodies, card types, targets and error codes: [teams-bot.md §5](teams-bot.md#5-contracts). The chat tools use only the
+routes above (RAG `GET /api/tenders`, `POST /retrieve`, `PUT /api/tenders/<id>/decision`; studio `GET /api/tenders/<id>`,
+`GET/POST /api/generations`; n8n `cstam/refine-slide`): no new endpoint.
+
 ### 4.5 Studio deck, save and template routes
 
 | Method and path | Key | Purpose |
@@ -207,11 +225,14 @@ Nothing is retried automatically; every failure is counted in Main's Run Summary
 - The agents' webhooks output the request headers, so a stored n8n execution of RFP 00 / RFP 60 contains the webhook key.
   n8n keeps no successful execution (`EXECUTIONS_DATA_SAVE_ON_SUCCESS=none`); failed ones are kept until deleted.
 - `services/proposal-studio` is mounted read-only into n8n.
+- Teams bot: the SDK checks Teams' JWT on `/api/messages`; `/notify` and the test routes need `BOT_NOTIFY_KEY`; only the
+  tunnel exposes port 3978. Who may act is decided by code (`TEAMS_APPROVER_USERS` → `can_act`), never by the chat model;
+  every state-changing command is logged in the bot's `/data/audit.log` ([teams-bot.md §6](teams-bot.md#6-behaviour-and-security)).
 
 ## 7. Configuration
 
 All settings are in `.env` (template: [.env.example](../.env.example)); `docker compose up -d --force-recreate n8n
-proposal-studio` applies a change (no rebuild).
+proposal-studio` applies a change (no rebuild); add `teams-bot` for the bot's settings.
 
 | Setting | Default | Effect |
 |---|---|---|
@@ -231,6 +252,11 @@ proposal-studio` applies a change (no rebuild).
 | `RFP_FORCE_IMPORT` | `0` | `1` = import and publish the workflows again at the next n8n start |
 | `EXECUTIONS_DATA_SAVE_ON_SUCCESS` | `none` | `all` keeps every n8n execution (they then hold the webhook key) |
 | `GENERIC_TIMEZONE` | `Europe/Paris` | n8n's timezone ("today" of a run) |
+| `BOT_APP_ID`, `BOT_APP_PASSWORD`, `BOT_TENANT_ID` | empty (bot idle) | the Teams bot's Azure Bot registration (single-tenant) |
+| `BOT_NOTIFY_KEY`, `BOT_NOTIFY_CHANNEL`, `TEAMS_NOTIFY` | empty, empty, `false` | proactive cards: the key, the alert conversation, Main's alerts on or off |
+| `TEAMS_ALLOWED_USERS`, `TEAMS_APPROVER_USERS` | empty (everyone) | Entra object ids allowed to ask / to run actions |
+| `CHAT_LLM_PROVIDER`, `CHAT_LLM_MODEL` | empty (= the deck agents') | the Teams chat agent's LLM |
+| `TEAMS_WEB_APP_URL`, `BOT_TEST_MODE` | `http://localhost:5173`, `0` | the cards' links; the simulator's routes |
 
 Fixed in `docker-compose.yml`: the internal URLs (`PIPELINE_RAG_URL`, `PIPELINE_STUDIO_URL`, `GENERATE_WEBHOOK_URL`,
 `REGENERATE_WEBHOOK_URL`), `GENERATE_MODE=webhook`, `MAX_CORRECTION_ROUNDS=0`, `LLM_MAX_RATE_LIMIT_WAITS=6`,

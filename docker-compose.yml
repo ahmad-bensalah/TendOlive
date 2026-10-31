@@ -1,5 +1,5 @@
 # OliveSoft RFP Intelligence (CSTAM 3.0): the whole system.   cp .env.example .env (fill it in), then: docker compose up -d
-# Host ports (127.0.0.1 only): 5173 web app | 8001 RAG API | 8091 proposal studio | 5679 n8n | 8004 demo tenders
+# Host ports (127.0.0.1 only): 5173 web app | 8001 RAG API | 8091 proposal studio | 5679 n8n | 8004 demo tenders | 3978 Teams bot
 # Inside the compose network the services call each other by name: rag:8001, proposal-studio:8091, n8n:5678, demo-tenders:8004.
 name: cstam-olivesoft
 
@@ -117,6 +117,13 @@ services:
       PIPELINE_STUDIO_URL: http://proposal-studio:8091
       PIPELINE_DEMO_TENDERS_URL: http://demo-tenders:8004/tenders
       RFP_FORCE_IMPORT: ${RFP_FORCE_IMPORT:-0}
+      # the Teams bot (services/teams-bot): the chat agent's LLM (empty = the deck agents'), Main's alerts, the bot's /notify key
+      CHAT_LLM_PROVIDER: ${CHAT_LLM_PROVIDER:-}
+      CHAT_LLM_MODEL: ${CHAT_LLM_MODEL:-}
+      TEAMS_NOTIFY: ${TEAMS_NOTIFY:-false}
+      TEAMS_WEB_APP_URL: ${TEAMS_WEB_APP_URL:-http://localhost:5173}
+      BOT_NOTIFY_KEY: ${BOT_NOTIFY_KEY:-}
+      PIPELINE_BOT_NOTIFY_URL: http://teams-bot:3978/notify
       # the deck agents (their Code nodes read these with $env and require fs / path)
       N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
       NODE_FUNCTION_ALLOW_BUILTIN: fs,path,crypto
@@ -153,7 +160,7 @@ services:
       interval: 15s
       timeout: 10s
       retries: 5
-      start_period: 240s                          # first start: database, imports and 13 publishes before n8n listens
+      start_period: 240s                          # first start: database, imports and 15 publishes before n8n listens
 
   # ---------------------------------------------------------------- synthetic demo tenders (Main reads them when PIPELINE_DEMO_MODE=true)
   demo-tenders:
@@ -164,7 +171,32 @@ services:
       - ./n8n/demo:/demo:ro
     ports: ["127.0.0.1:8004:8004"]                # the notice links of demo tenders point at http://localhost:8004
 
+  # ---------------------------------------------------------------- Microsoft Teams bot (thin adapter: Teams <-> n8n "RFP - Chat")
+  # Idle without BOT_APP_ID / BOT_APP_PASSWORD / BOT_TENANT_ID (/health answers, Teams is off): the rest of the system is unaffected.
+  # Teams reaches it through a tunnel to http://localhost:3978/api/messages (docs/teams-bot.md); the port stays on 127.0.0.1.
+  teams-bot:
+    build: { context: ./services/teams-bot }
+    image: cstam-olivesoft/teams-bot:local
+    restart: unless-stopped
+    depends_on: [n8n, rag]
+    environment:
+      BOT_APP_ID: ${BOT_APP_ID:-}                 # the Azure Bot's Microsoft App ID (single-tenant app registration)
+      BOT_APP_PASSWORD: ${BOT_APP_PASSWORD:-}     # its client secret (never logged)
+      BOT_TENANT_ID: ${BOT_TENANT_ID:-}           # the Entra tenant of the registration
+      BOT_NOTIFY_KEY: ${BOT_NOTIFY_KEY:-}         # n8n -> POST /notify (header X-Notify-Key)
+      BOT_NOTIFY_CHANNEL: ${BOT_NOTIFY_CHANNEL:-} # optional: the conversation id of Main's alerts (else "alerts here" in Teams)
+      TEAMS_ALLOWED_USERS: ${TEAMS_ALLOWED_USERS:-}
+      TEAMS_APPROVER_USERS: ${TEAMS_APPROVER_USERS:-}
+      AGENTS_WEBHOOK_KEY: ${AGENTS_WEBHOOK_KEY:-} # the bot -> n8n RFP - Chat (header X-API-Key)
+      BOT_CHAT_URL: http://n8n:5678/webhook/cstam/chat
+      BOT_TEST_MODE: ${BOT_TEST_MODE:-0}          # 1 = the simulator's routes (scripts/simulate_teams.py); never with a public tunnel
+      TZ: ${GENERIC_TIMEZONE:-Europe/Paris}
+    volumes:
+      - teams_bot_data:/data                      # conversation references (proactive messages), alert conversation, audit.log
+    ports: ["127.0.0.1:3978:3978"]
+
 volumes:
+  teams_bot_data:
   rag_state:
   rag_index:
   studio_saves:

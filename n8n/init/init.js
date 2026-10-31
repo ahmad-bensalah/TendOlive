@@ -2,9 +2,9 @@
 // n8n init for the packaged system (runs inside the n8n container, before n8n starts; see n8n/init/entrypoint.sh).
 //   node init.js check     image build: the Config / Refine patches still apply and n8n/llm.json matches build.js (no n8n, no keys)
 //   node init.js prepare   every start: credentials from the environment (always re-imported: .env is the source of truth), then,
-//                          when the workflows changed (or RFP_FORCE_IMPORT=1), import our 4 + the teammate's 9 workflows and publish
-//                          the 2 tool sub-workflows, the teammate's 9 and Refine Slide (the sequence of n8n/test/e2e.js)
-//   node init.js render D  writes our 4 patched workflows into folder D (debugging; imports nothing)
+//                          when the workflows changed (or RFP_FORCE_IMPORT=1), import our 6 + the teammate's 9 workflows and publish
+//                          the 2 tool sub-workflows, the teammate's 9, Refine Slide and the 2 Teams chat workflows (the sequence of n8n/test/e2e.js)
+//   node init.js render D  writes our 6 patched workflows into folder D (debugging; imports nothing)
 //   node init.js env       prints `export ...` lines for the deck agents' LLM (GROQ_BASE_URL / GROQ_API_KEY / GROQ_MODEL), computed
 //                          from LLM_PROVIDER; the entrypoint evals them (a pipe, never a file or a log)
 // Keys are never printed: the credentials file lives in /tmp/rfp-init (mode 600) only during the import and is always deleted.
@@ -35,14 +35,18 @@ const on = name => /^(1|true|yes|on)$/i.test(env(name));
 // ---------------------------------------------------------------- the one LLM setting
 // which: 'main' = Main's model (LLM_PROVIDER / LLM_MODEL); 'deck' = the deck agents' (DECK_LLM_PROVIDER / DECK_LLM_MODEL, empty =
 // the same as Main). One setting by default; the second one only to split them (e.g. Main on a local Ollama, the decks on Groq).
+// 'chat' = the Teams chat agent's (CHAT_LLM_PROVIDER / CHAT_LLM_MODEL, empty = the deck agents' LLM: an interactive agent with tools,
+// like them, needs a fast model that calls tools reliably)
 function llm({ needKeys = true, which = 'main' } = {}) {
   const mainProvider = (env('LLM_PROVIDER') || 'groq').toLowerCase();
-  const deck = which === 'deck' && env('DECK_LLM_PROVIDER');
-  const provider = deck ? env('DECK_LLM_PROVIDER').toLowerCase() : mainProvider;
+  const deckProvider = (env('DECK_LLM_PROVIDER') || mainProvider).toLowerCase();
+  const provider = which === 'chat' ? (env('CHAT_LLM_PROVIDER') || deckProvider).toLowerCase() : which === 'deck' ? deckProvider : mainProvider;
   if (provider === 'anthropic') fail('LLM_PROVIDER=anthropic is not supported here: the deck agents speak the OpenAI API only. Use groq, gemini, openai or ollama.');
   const p = LLM_TABLE[provider];
   if (!p || provider.startsWith('_')) fail(`LLM_PROVIDER=${provider} is unknown. Use one of: ${Object.keys(LLM_TABLE).filter(k => !k.startsWith('_')).join(', ')}.`);
-  const model = (which === 'deck' ? env('DECK_LLM_MODEL') : '') || (provider === mainProvider ? env('LLM_MODEL') : '') || p.defaultModel;
+  const deckModel = env('DECK_LLM_MODEL') || (deckProvider === mainProvider ? env('LLM_MODEL') : '');
+  const model = which === 'chat' ? env('CHAT_LLM_MODEL') || (provider === deckProvider ? deckModel : '') || (provider === mainProvider ? env('LLM_MODEL') : '') || p.defaultModel
+    : (which === 'deck' ? env('DECK_LLM_MODEL') : '') || (provider === mainProvider ? env('LLM_MODEL') : '') || p.defaultModel;
   // the studio accepts only these characters in its model list (server.py groq_models)
   if (!/^[A-Za-z0-9._/:-]{1,80}$/.test(model)) fail(`LLM_MODEL=${model} is not a valid model name (letters, digits and . _ / : - only).`);
   const ollamaUrl = (env('OLLAMA_URL') || 'http://host.docker.internal:11434').replace(/\/+$/, '');
@@ -66,8 +70,8 @@ function requireSecrets() {
 // ---------------------------------------------------------------- credentials (fixed ids of build.js and the teammate's credentials.example.json)
 function credentials(cfg) {
   const firecrawl = env('FIRECRAWL_KEY').replace(/^Bearer\s+/i, '');
-  const deck = llm({ needKeys: false, which: 'deck' });
-  const real = (provider, value) => (cfg.provider === provider ? value : deck.provider === provider ? deck.key : 'unused');
+  const deck = llm({ needKeys: false, which: 'deck' }), chat = llm({ needKeys: false, which: 'chat' });
+  const real = (provider, value) => (cfg.provider === provider ? value : deck.provider === provider ? deck.key : chat.provider === provider ? chat.key : 'unused');
   return [
     { id: 'CfeiKFMFWXxIkMe6', name: 'Header Auth account', type: 'httpHeaderAuth', data: { name: 'Authorization', value: `Bearer ${firecrawl || 'not-configured'}` } },
     { id: 'WJErbMQ0BDKh8uZB', name: 'Ollama account', type: 'ollamaApi', data: { baseUrl: cfg.ollamaUrl } },
@@ -78,10 +82,13 @@ function credentials(cfg) {
     { id: 'StudioKey0000001', name: 'Proposal Studio key', type: 'httpHeaderAuth', data: { name: 'X-API-Key', value: env('STUDIO_API_KEY') } },
     { id: 'rfpMainWebhook01', name: 'MainWebhook', type: 'httpHeaderAuth', data: { name: 'X-API-Key', value: env('AGENTS_WEBHOOK_KEY') } },
     { id: 'rfpRegenWebhook1', name: 'RegenWebhook', type: 'httpHeaderAuth', data: { name: 'X-API-Key', value: env('AGENTS_WEBHOOK_KEY') } },
+    // the Teams bot: the key it sends to RFP - Chat, and the key of its /notify (Main's Teams Alerts, the chat's deck watch)
+    { id: 'rfpChatWebhook01', name: 'ChatWebhook', type: 'httpHeaderAuth', data: { name: 'X-API-Key', value: env('AGENTS_WEBHOOK_KEY') } },
+    { id: 'rfpTeamsNotify01', name: 'Teams bot notify key', type: 'httpHeaderAuth', data: { name: 'X-Notify-Key', value: env('BOT_NOTIFY_KEY') || 'not-configured' } },
   ];
 }
 
-// ---------------------------------------------------------------- our 4 workflows, patched for the compose network (like e2e.js)
+// ---------------------------------------------------------------- our 6 workflows, patched for the compose network (like e2e.js)
 const swap = (s, a, b, what) => { if (!s.includes(a)) fail(`pipeline patch not found (${what}): ${a} -- build.js / 00_config.js changed, update n8n/init/init.js`); return s.split(a).join(b); };
 const readDist = file => JSON.parse(fs.readFileSync(path.join(DIST, file), 'utf8'));
 
@@ -106,11 +113,15 @@ function settings(cfg) {
     // URL sources (francemarches, domainetat-tn) read the portals through Firecrawl: off without a key, unless forced
     urlSources: urlSources === 'auto' ? Boolean(env('FIRECRAWL_KEY')) : urlSources === 'on',
     autoDeck,
+    // the Teams bot (services/teams-bot): Main's alerts on or off, its /notify, and the web app address its cards link to
+    teamsNotify: on('TEAMS_NOTIFY'),
+    botNotifyUrl: env('PIPELINE_BOT_NOTIFY_URL') || 'http://teams-bot:3978/notify',
+    webAppUrl: (env('TEAMS_WEB_APP_URL') || 'http://localhost:5173').replace(/\/+$/, ''),
   };
 }
 
-function ourWorkflows(cfg) {
-  const s = settings(cfg);
+function ourWorkflows(cfg, chatLlm = llm({ needKeys: false, which: 'chat' })) {
+  const s = { ...settings(cfg), chat: { provider: chatLlm.provider, model: chatLlm.model, node: chatLlm.node } };
   const main = readDist('RFP - Main.json'), research = readDist('RFP - Research Tools.json');
   const scout = readDist('RFP - Scout Tools.json'), refine = readDist('RFP - Refine Slide.json');
 
@@ -147,13 +158,43 @@ function ourWorkflows(cfg) {
   check.parameters.jsCode = swap(check.parameters.jsCode, "const STUDIO_URL = 'http://host.docker.internal:8091';",
     `const STUDIO_URL = ${JSON.stringify(s.studioUrl)};`, 'Refine STUDIO_URL');
 
+  // the Teams chat and its tools, and Main's Teams Alerts (REFINE_URL is n8n itself, kept)
+  const chat = readDist('RFP - Chat.json'), chatTools = readDist('RFP - Chat Tools.json');
+  const codeOf = (w, name, file) => { const n = w.nodes.find(x => x.name === name); if (!n) fail(`node "${name}" not found in ${file}`); return n; };
+  const ragBase = s.ragUrl.replace(/\/retrieve\/tender$/, '');
+  for (const [w, name, file] of [[chatTools, 'Chat Tools', 'RFP - Chat Tools'], [chat, 'Run command', 'RFP - Chat']]) {
+    const n = codeOf(w, name, file);
+    let c = n.parameters.jsCode;
+    c = swap(c, "const RAG_URL = 'http://host.docker.internal:8001';", `const RAG_URL = ${JSON.stringify(ragBase)};`, `${name} RAG_URL`);
+    c = swap(c, "const STUDIO_URL = 'http://host.docker.internal:8091';", `const STUDIO_URL = ${JSON.stringify(s.studioUrl)};`, `${name} STUDIO_URL`);
+    c = swap(c, "const WEB_APP_URL = 'http://localhost:5173';", `const WEB_APP_URL = ${JSON.stringify(s.webAppUrl)};`, `${name} WEB_APP_URL`);
+    n.parameters.jsCode = c;
+  }
+  const chatCheck = codeOf(chat, 'Check message', 'RFP - Chat');
+  chatCheck.parameters.jsCode = swap(chatCheck.parameters.jsCode, "const CHAT_LLM_PROVIDER = 'ollama';", `const CHAT_LLM_PROVIDER = '${s.chat.provider}';`, 'CHAT_LLM_PROVIDER');
+  const chatModel = codeOf(chat, s.chat.node, 'RFP - Chat').parameters;
+  if (s.chat.provider === 'gemini') chatModel.modelName = s.chat.model;
+  else if (s.chat.provider === 'openai') chatModel.model = { __rl: true, mode: 'id', value: s.chat.model };
+  else chatModel.model = s.chat.model;
+  const watch = codeOf(chat, 'Watch deck', 'RFP - Chat');
+  let wc = swap(watch.parameters.jsCode, "const STUDIO_URL = 'http://host.docker.internal:8091';", `const STUDIO_URL = ${JSON.stringify(s.studioUrl)};`, 'Watch STUDIO_URL');
+  wc = swap(wc, "const WEB_APP_URL = 'http://localhost:5173';", `const WEB_APP_URL = ${JSON.stringify(s.webAppUrl)};`, 'Watch WEB_APP_URL');
+  watch.parameters.jsCode = swap(wc, "const BOT_NOTIFY_URL = 'http://host.docker.internal:3978/notify';", `const BOT_NOTIFY_URL = ${JSON.stringify(s.botNotifyUrl)};`, 'Watch BOT_NOTIFY_URL');
+  const alerts = codeOf(main, 'Teams Alerts', 'RFP - Main');
+  let ac = swap(alerts.parameters.jsCode, "const BOT_NOTIFY_URL = 'http://host.docker.internal:3978/notify';", `const BOT_NOTIFY_URL = ${JSON.stringify(s.botNotifyUrl)};`, 'Alerts BOT_NOTIFY_URL');
+  ac = swap(ac, "const WEB_APP_URL = 'http://localhost:5173';", `const WEB_APP_URL = ${JSON.stringify(s.webAppUrl)};`, 'Alerts WEB_APP_URL');
+  if (s.teamsNotify) ac = swap(ac, 'const TEAMS_NOTIFY = false;', 'const TEAMS_NOTIFY = true;', 'TEAMS_NOTIFY');
+  alerts.parameters.jsCode = ac;
+
   Object.assign(main, { id: MAIN_ID, active: false });
   Object.assign(research, { id: RESEARCH_ID, active: false });
   Object.assign(scout, { id: SCOUT_ID, active: false });
   Object.assign(refine, { active: false });
-  const out = { 'main.json': main, 'research.json': research, 'scout.json': scout, 'refine.json': refine };
+  Object.assign(chat, { active: false });
+  Object.assign(chatTools, { active: false });
+  const out = { 'main.json': main, 'research.json': research, 'scout.json': scout, 'refine.json': refine, 'chat.json': chat, 'chat-tools.json': chatTools };
   for (const [f, w] of Object.entries(out)) if (JSON.stringify(w).includes('host.docker.internal')) fail(`${f}: a host.docker.internal URL is left after the patches`);
-  return { workflows: out, settings: s, refineId: refine.id };
+  return { workflows: out, settings: s, refineId: refine.id, chatIds: [chatTools.id, chat.id] };
 }
 
 function studioWorkflowFiles() {
@@ -177,13 +218,14 @@ function n8n(args, what) {
 
 function prepare() {
   requireSecrets();
-  const cfg = llm(), deck = llm({ which: 'deck' });
+  const cfg = llm(), deck = llm({ which: 'deck' }), chat = llm({ which: 'chat' });
   fs.mkdirSync(TMP, { recursive: true, mode: 0o700 });
   const registry = env('AGENTS_REGISTRY_DIR') || path.join(N8N_HOME, 'rfp-registry');
   fs.mkdirSync(registry, { recursive: true });
   log(deck.provider === cfg.provider && deck.model === cfg.model
     ? `LLM_PROVIDER=${cfg.provider}, model ${cfg.model} (Main's "${cfg.node}" and the deck agents, ${cfg.agentsBaseUrl})`
     : `Main: ${cfg.provider} ${cfg.model} ("${cfg.node}") | deck agents: ${deck.provider} ${deck.model} (${deck.agentsBaseUrl})`);
+  log(`Teams chat agent: ${chat.provider} ${chat.model} | Teams alerts from Main: ${on('TEAMS_NOTIFY') ? 'on' : 'off'} (TEAMS_NOTIFY)`);
 
   // credentials: every start, from .env (never printed; the file is deleted whatever happens)
   const credFile = path.join(TMP, 'creds.json');
@@ -196,7 +238,7 @@ function prepare() {
   }
 
   // workflows: only when they changed (an import unpublishes them and replaces edits made in the editor)
-  const ours = ourWorkflows(cfg), studioFiles = studioWorkflowFiles();
+  const ours = ourWorkflows(cfg, chat), studioFiles = studioWorkflowFiles();
   const fingerprint = crypto.createHash('sha256')
     .update(JSON.stringify(ours.workflows)).update(studioFiles.map(f => fs.readFileSync(f, 'utf8')).join('\n')).digest('hex');
   let state = {};
@@ -211,13 +253,13 @@ function prepare() {
   for (const d of [oursDir, studioDir]) { fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true }); }
   for (const [f, w] of Object.entries(ours.workflows)) fs.writeFileSync(path.join(oursDir, f), JSON.stringify(w));
   for (const f of studioFiles) fs.copyFileSync(f, path.join(studioDir, path.basename(f)));
-  log(`ours: ${n8n(['import:workflow', '--separate', `--input=${oursDir}`], 'import of our 4 workflows').slice(-1)[0]}`);
+  log(`ours: ${n8n(['import:workflow', '--separate', `--input=${oursDir}`], 'import of our 6 workflows').slice(-1)[0]}`);
   log(`teammate's: ${n8n(['import:workflow', '--separate', `--input=${studioDir}`], "import of the teammate's 9 workflows").slice(-1)[0]}`);
   // n8n 2 runs only published workflows and an import unpublishes them. Main stays unpublished: it is run by hand from the editor
   // (its schedule trigger would otherwise run the production preset every day)
-  const publish = [RESEARCH_ID, SCOUT_ID, ...STUDIO_WF, ours.refineId];
+  const publish = [RESEARCH_ID, SCOUT_ID, ...STUDIO_WF, ours.refineId, ...ours.chatIds];
   for (const id of publish) n8n(['publish:workflow', `--id=${id}`], `publish ${id}`);
-  log(`published ${publish.length} workflows (Research Tools, Scout Tools, the teammate's 9, Refine Slide); RFP - Main (${MAIN_ID}) is run from the editor`);
+  log(`published ${publish.length} workflows (Research Tools, Scout Tools, the teammate's 9, Refine Slide, Chat Tools, Chat); RFP - Main (${MAIN_ID}) is run from the editor`);
   fs.rmSync(oursDir, { recursive: true, force: true });
   fs.rmSync(studioDir, { recursive: true, force: true });
   fs.writeFileSync(STATE_FILE, JSON.stringify({ fingerprint, at: new Date().toISOString(), settings: s }, null, 1));
@@ -243,6 +285,11 @@ function check() {
     if (!n) fail(`llm.json: node "${p.node}" not in RFP - Main`);
     const model = n.parameters.modelName || (n.parameters.model && n.parameters.model.value) || n.parameters.model;
     if (model !== p.defaultModel) fail(`llm.json ${provider}.defaultModel is ${p.defaultModel} but "${p.node}" in build.js uses ${model}`);
+    if (provider !== 'anthropic') {
+      const c = readDist('RFP - Chat.json').nodes.find(x => x.name === p.node);
+      const cm = c && (c.parameters.modelName || (c.parameters.model && c.parameters.model.value) || c.parameters.model);
+      if (cm !== p.defaultModel) fail(`llm.json ${provider}.defaultModel is ${p.defaultModel} but "${p.node}" of RFP - Chat in build.js uses ${cm}`);
+    }
     for (const extra of [{}, { PIPELINE_DEMO_MODE: '1', PIPELINE_AUTO_DECK: 'none', FIRECRAWL_KEY: 'x', LLM_MODEL: 'some/model' }]) {
       const saved = { ...process.env };
       Object.assign(process.env, { LLM_PROVIDER: provider }, extra);
@@ -257,11 +304,11 @@ try {
   if (cmd === 'prepare') prepare();
   else if (cmd === 'env') envExports();
   else if (cmd === 'check') check();
-  else if (cmd === 'render') {   // node init.js render <dir>: write our 4 patched workflows there, import nothing (debugging)
+  else if (cmd === 'render') {   // node init.js render <dir>: write our 6 patched workflows there, import nothing (debugging)
     const dir = process.argv[3] || fail('usage: node init.js render <dir>');
     fs.mkdirSync(dir, { recursive: true });
     for (const [f, w] of Object.entries(ourWorkflows(llm({ needKeys: false })).workflows)) fs.writeFileSync(path.join(dir, f), JSON.stringify(w, null, 2));
-    log(`rendered our 4 workflows in ${dir}`);
+    log(`rendered our 6 workflows in ${dir}`);
   }
   else fail('usage: node init.js prepare|env|check');
 } catch (e) {

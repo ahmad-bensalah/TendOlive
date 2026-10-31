@@ -356,3 +356,25 @@ const tryAll = name => {
   for (let r = 0; r < 50; r++) { let a; try { a = $(name).all(0, r); } catch { break; } for (const i of a) out.push({ json: i.json, binary: i.binary, run: r }); }
   return out;
 };
+
+//@snippet chatCards
+// the Teams bot's cards (RFP - Chat): built by code from the tools' results, never written by a model. One card per kind (the
+// last call wins), at most 2 per answer. Their shapes are rendered by services/teams-bot/bot/cards.py
+const chatCards = results => {
+  const kinds = new Map();
+  for (const d of results) {
+    if (!d || d.ok !== true) continue;
+    const t = d.tender || {};
+    let c = null;
+    if (d.tool === 'list_tenders') c = { type: 'tender_list', data: { tenders: d.tenders || [], total: d.total || 0, filters: d.filters || [] } };
+    else if (d.tool === 'get_tender' || d.tool === 'record_no_bid') c = { type: 'tender', data: t };
+    else if (d.tool === 'get_requirements_matrix') c = { type: 'matrix', data: { tender: t, rows: (d.rows || []).slice(0, 8), total: d.total || 0 } };
+    else if (d.tool === 'search_knowledge') c = { type: 'coverage', data: { rows: (d.rows || []).slice(0, 8), team: d.team || [] } };
+    else if (d.tool === 'deck_status' && d.last_run) c = { type: 'deck', data: { ...d.last_run, title: t.title || null, tender_id: t.tender_id || d.last_run.tender_id } };
+    else if (d.tool === 'deck_status' && Array.isArray(d.runs) && d.runs.length) c = { type: 'deck', data: d.runs[0] };
+    else if (d.tool === 'export_deck') c = { type: 'deck', data: { status: 'done', deck_id: d.deck_id, deck_url: d.deck_url, placeholders: d.placeholders, title: t.title, tender_id: t.tender_id } };
+    else if (d.tool === 'start_deck') c = { type: 'deck', data: { status: 'running', run_id: d.run_id, title: t.title, tender_id: t.tender_id } };
+    if (c) { kinds.delete(c.type); kinds.set(c.type, c); }
+  }
+  return [...kinds.values()].slice(-2);
+};
