@@ -1,6 +1,7 @@
 // Adapt for Studio. The team's proposal studio (rfp-studio) reads our olivesoft.proposal-input.v2 as it is, but none of its
-// honesty flags: every asset becomes a reference or an engineer, every covered justification a "why us" bullet, any budget
-// estimate three budget scenarios. So the copy it receives (a deep copy: Build Proposal Input's output and its file stay the
+// honesty flags: every asset becomes a reference or an engineer, every covered justification a "why us" bullet, and its
+// fallback budget path (pricing_catalog.json, used only when pricing.json is missing) turns any budget estimate into three
+// budget scenarios. So the copy it receives (a deep copy: Build Proposal Input's output and its file stay the
 // full, honest v2) leaves out what the deck would present as proof without being one, and says what it left out
 // (studio_adapter.dropped):
 // - matrix evidence of a fictional demo record (origin demo) or that proves nothing (proves false); rag assets that are demo

@@ -291,14 +291,16 @@ export async function deleteRecord(id: string, confirmLinks = false): Promise<vo
 // ---- OliveSoft pricing (knowledge-base/pricing/pricing.json): the deck's budget slide is priced from it
 
 export type Seniority = 'junior' | 'mid' | 'senior'
-export interface CloudItem { label: string; unit: 'hour' | 'gb_month'; price: number }
+// manual: true = entered by hand, never overwritten by "Update prices"; openrouter_id: the model's id in OpenRouter's
+// public model list when it is not the default one (rag/pricing.py OPENROUTER_IDS)
+export interface CloudItem { label: string; unit: 'hour' | 'gb_month'; price: number; manual?: boolean }
 export interface CloudProvider { label: string; region: string; currency: 'EUR' | 'USD'; source: string; date: string; items: Record<string, CloudItem> }
-export interface LlmModel { label: string; provider: string; input_per_1m: number; output_per_1m: number; source: string }
+export interface LlmModel { label: string; provider: string; input_per_1m: number; output_per_1m: number; source: string; openrouter_id?: string; manual?: boolean }
 export interface Pricing {
   currency: string
   status: string
   last_updated: string
-  usd_per_eur: { value: number; date: string; source: string }
+  usd_per_eur: { value: number; date: string; source: string; manual?: boolean }
   workdays_per_week: number
   support_percent_of_build: number
   contingency_percent: number
@@ -308,10 +310,12 @@ export interface Pricing {
   default_cloud: string
   hours_per_month: number
   cloud: Record<string, CloudProvider>
-  llm: { currency: string; date: string; models: Record<string, LlmModel>; default_model: string }
+  llm: { currency: string; date: string; source?: string; models: Record<string, LlmModel>; default_model: string }
   [key: string]: unknown
 }
-export interface PriceReport { updated: string[]; missing: string[]; error: string | null }
+/** One source of "Update prices" (azure, gcp, fx, llm): the items it updated, the ones it did not find or skipped as
+ * manual (both keep their value), the error that stopped it, or a note when it did not run (GCP without its key). */
+export interface PriceReport { updated: string[]; missing: string[]; skipped?: string[]; error: string | null; note?: string }
 
 export async function pricing(): Promise<Pricing> {
   return request<Pricing>('/api/pricing')

@@ -2,10 +2,10 @@
   "about": "OliveSoft pricing used by the deck's budget slide. Edit it on the web app's Pricing page. Day rates are OliveSoft's own; cloud and AI prices are public list prices with their source and date.",
   "currency": "EUR",
   "status": "estimate",
-  "last_updated": "2026-10-31",
+  "last_updated": "2026-11-01",
   "usd_per_eur": {
-    "value": 1.113,
-    "date": "2026-10-29",
+    "value": 1.1172,
+    "date": "2026-10-30",
     "source": "European Central Bank reference rate"
   },
   "workdays_per_week": 5,
@@ -60,7 +60,7 @@
       "region": "France Central",
       "currency": "EUR",
       "source": "Azure Retail Prices API (prices.azure.com), pay-as-you-go, Linux",
-      "date": "2026-10-30",
+      "date": "2026-11-01",
       "items": {
         "vm_small": {
           "label": "VM B2s (2 vCPU, 4 Go)",
@@ -136,7 +136,7 @@
   },
   "llm": {
     "currency": "USD",
-    "date": "2026-10-30",
+    "date": "2026-11-01",
     "models": {
       "claude-sonnet-5-5": {
         "label": "Claude Sonnet 5.5",
@@ -188,6 +188,7 @@
         "source": "ai.google.dev/gemini-api/docs/pricing"
       }
     },
-    "default_model": "claude-sonnet-5-5"
+    "default_model": "claude-sonnet-5-5",
+    "source": "OpenRouter public model list (provider list prices)"
   }
 }

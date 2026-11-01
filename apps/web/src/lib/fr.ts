@@ -197,4 +197,18 @@ export const FR: Record<string, string> = {
   'Not recorded': 'Non enregistrée',
   'You recorded No-bid for this tender': 'Vous avez enregistré un no go pour cet appel d\'offres',
   'Generate a deck anyway, or change the decision on the Overview first.': 'Générez tout de même une présentation, ou modifiez d\'abord la décision dans la vue d\'ensemble.',
+
+  // pricing: "Update prices" (cloud, USD/EUR rate, AI models)
+  'Update prices': 'Mettre à jour les prix',
+  'Updating…': 'Mise à jour…',
+  'Prices updated from the public sources.': 'Prix mis à jour depuis les sources publiques.',
+  'Some prices could not be updated: see the note under each section.': 'Certains prix n\'ont pas pu être mis à jour : voir la note sous chaque section.',
+  'Exchange rate': 'Taux de change',
+  'AI prices': 'Prix des API d\'IA',
+  'Not updated: {error}': 'Non mis à jour : {error}',
+  '{n} updated': '{n} mis à jour',
+  'not found: {items}': 'introuvables : {items}',
+  'kept as entered (manual): {items}': 'conservés tels que saisis (manuel) : {items}',
+  'Manual': 'Manuel',
+  'Entered by hand: "Update prices" never changes it': 'Saisi à la main : « Mettre à jour les prix » ne le modifie jamais',
 }

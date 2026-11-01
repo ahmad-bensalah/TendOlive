@@ -4,6 +4,7 @@ import { AiLogo, CloudLogo } from '../components/logos'
 import { Badge, Card, CardHeader, ErrorNote, Loading } from '../components/ui'
 import { errorText, pricing as loadPricing, refreshPricing, savePricing } from '../lib/api'
 import type { PriceReport, Pricing as PricingFile, Seniority } from '../lib/api'
+import { t } from '../lib/i18n'
 
 // OliveSoft's pricing: the deck's budget slide multiplies the plan's people-days by these day rates (at the level each
 // role is staffed with) and sizes the monthly run with the cloud and AI list prices. Saved to knowledge-base/pricing.
@@ -31,11 +32,26 @@ function NumberCell({ value, onChange, step = 1, label }: { value: number; onCha
     value={Number.isFinite(value) ? value : ''} onChange={e => onChange(e.target.value === '' ? NaN : Number(e.target.value))} />
 }
 
+/** A price marked "manual": true in the file: "Update prices" skips it. */
+const ManualBadge = () => <span title={t('Entered by hand: "Update prices" never changes it')}><Badge className="ml-2" tone="neutral">{t('Manual')}</Badge></span>
+
+/** One source's result of "Update prices" (a cloud provider, the exchange rate, the AI models), under its prices. */
+function ReportLine({ r, label, className = '' }: { r?: PriceReport; label?: string; className?: string }) {
+  if (!r) return null
+  const kept = r.skipped?.length ? t('kept as entered (manual): {items}', { items: r.skipped.join(', ') }) : ''
+  const parts = r.error ? [t('Not updated: {error}', { error: r.error }), kept]
+    : r.note ? [r.note]
+    : [t('{n} updated', { n: r.updated.length }), r.missing.length ? t('not found: {items}', { items: r.missing.join(', ') }) : '', kept]
+  return <p className={`text-[13px] ${r.error ? 'text-warn-ink' : 'text-ink-muted'} ${className}`}>
+    {label ? `${label}: ` : ''}{parts.filter(Boolean).join(', ')}
+  </p>
+}
+
 export default function Pricing() {
   const [p, setP] = useState<PricingFile | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState<'save' | 'refresh' | null>(null)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState<{ text: string; warn?: boolean } | null>(null)
   const [report, setReport] = useState<Record<string, PriceReport> | null>(null)
   const [dirty, setDirty] = useState(false)
 
@@ -47,20 +63,27 @@ export default function Pricing() {
     const draft = structuredClone(prev)
     change(draft)
     setDirty(true)
-    setMessage('')
+    setMessage(null)
     return draft
   })
 
   const save = async () => {
     if (!p) return
     setBusy('save'); setError('')
-    try { setP(await savePricing(p)); setDirty(false); setMessage('Saved. New decks use these prices.') }
+    try { setP(await savePricing(p)); setDirty(false); setMessage({ text: 'Saved. New decks use these prices.' }) }
     catch (err) { setError(errorText(err)) }
     finally { setBusy(null) }
   }
+  // Cloud (Azure, GCP with its key), the USD/EUR rate (ECB) and the AI models (OpenRouter), each reported on its own:
+  // the success message only when no source failed
   const refresh = async () => {
-    setBusy('refresh'); setError(''); setReport(null)
-    try { const r = await refreshPricing(); setP(r.pricing); setReport(r.report); setDirty(false); setMessage('Cloud prices updated from the providers.') }
+    setBusy('refresh'); setError(''); setReport(null); setMessage(null)
+    try {
+      const r = await refreshPricing(); setP(r.pricing); setReport(r.report); setDirty(false)
+      const failed = Object.values(r.report).some(s => s.error)
+      setMessage(failed ? { text: t('Some prices could not be updated: see the note under each section.'), warn: true }
+        : { text: t('Prices updated from the public sources.') })
+    }
     catch (err) { setError(errorText(err)) }
     finally { setBusy(null) }
   }
@@ -79,7 +102,7 @@ export default function Pricing() {
         </div>
       </div>
       {error && <ErrorNote message={error} />}
-      {message && <p className="rounded-ctl bg-brand-soft px-3 py-2 text-sm text-brand-deep" role="status">{message}</p>}
+      {message && <p className={`rounded-ctl px-3 py-2 text-sm ${message.warn ? 'bg-warn-soft text-warn-ink' : 'bg-brand-soft text-brand-deep'}`} role="status">{message.text}</p>}
 
       <Card className="p-5">
         <CardHeader icon={Users} title="Day rates (EUR excl. tax)" hint="Price of one day of work by role and level. 'Staffed as' is the level the budget uses for that role." />
@@ -123,7 +146,7 @@ export default function Pricing() {
           <label className="flex items-center gap-2">USD for 1 EUR
             <NumberCell label="USD for 1 EUR" step={0.001} value={p.usd_per_eur.value} onChange={v => edit(d => { d.usd_per_eur = { ...d.usd_per_eur, value: v } })} />
           </label>
-          <span className="text-ink-muted">{p.usd_per_eur.source}, {p.usd_per_eur.date}</span>
+          <span className="text-ink-muted">{p.usd_per_eur.source}, {p.usd_per_eur.date}{p.usd_per_eur.manual && <ManualBadge />}</span>
           {Object.keys(ADDABLE).some(k => !p.cloud[k]) && (
             <select className="input h-9 w-44 ml-auto" aria-label="Add a cloud provider" value=""
               onChange={e => { const k = e.target.value; const a = ADDABLE[k]; if (!a) return
@@ -133,8 +156,9 @@ export default function Pricing() {
               {Object.entries(ADDABLE).filter(([k]) => !p.cloud[k]).map(([k, a]) => <option key={k} value={k}>{a.label}</option>)}
             </select>
           )}
-          <button className={`btn-secondary btn-sm ${Object.keys(ADDABLE).some(k => !p.cloud[k]) ? '' : 'ml-auto'}`} onClick={refresh} disabled={busy != null}><RefreshCw size={14} />{busy === 'refresh' ? 'Updating…' : 'Update cloud prices'}</button>
+          <button className={`btn-secondary btn-sm ${Object.keys(ADDABLE).some(k => !p.cloud[k]) ? '' : 'ml-auto'}`} onClick={refresh} disabled={busy != null}><RefreshCw size={14} />{busy === 'refresh' ? t('Updating…') : t('Update prices')}</button>
         </div>
+        <ReportLine r={report?.fx} label={t('Exchange rate')} className="-mt-2 mb-4" />
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           {providers.map(([key, c]) => (
             <div key={key} className="rounded-ctl border border-line">
@@ -150,15 +174,13 @@ export default function Pricing() {
               </div>
               <table className="w-full text-sm"><tbody>{Object.entries(c.items).map(([item, it]) => (
                 <tr key={item}>
-                  <td className="td">{it.label}</td>
+                  <td className="td">{it.label}{it.manual && <ManualBadge />}</td>
                   <td className="td text-right"><NumberCell label={`${c.label} ${it.label}`} step={0.0001} value={it.price}
                     onChange={v => edit(d => { d.cloud[key].items[item].price = v })} /></td>
                   <td className="td whitespace-nowrap text-ink-muted">{c.currency} {UNIT[it.unit]}</td>
                 </tr>
               ))}</tbody></table>
-              {report?.[key] && <p className={`px-4 py-2 text-[13px] ${report[key].error ? 'text-warn-ink' : 'text-ink-muted'}`}>
-                {report[key].error ? `Not updated: ${report[key].error}` : `${report[key].updated.length} updated${report[key].missing.length ? `, not found: ${report[key].missing.join(', ')}` : ''}`}
-              </p>}
+              <ReportLine r={report?.[key]} className="px-4 py-2" />
             </div>
           ))}
         </div>
@@ -171,7 +193,7 @@ export default function Pricing() {
             <thead><tr><th className="th">Model</th><th className="th">Provider</th><th className="th text-right">Input</th><th className="th text-right">Output</th><th className="th">Source</th></tr></thead>
             <tbody>{Object.entries(p.llm.models).map(([key, m]) => (
               <tr key={key}>
-                <td className="td font-medium">{m.label}{key === p.llm.default_model && <Badge className="ml-2" tone="info">Default</Badge>}</td>
+                <td className="td font-medium">{m.label}{key === p.llm.default_model && <Badge className="ml-2" tone="info">Default</Badge>}{m.manual && <ManualBadge />}</td>
                 <td className="td text-ink-muted"><span className="inline-flex items-center gap-2"><AiLogo provider={m.provider} size={18} />{m.provider}</span></td>
                 <td className="td text-right"><NumberCell label={`${m.label} input`} step={0.01} value={m.input_per_1m} onChange={v => edit(d => { d.llm.models[key].input_per_1m = v })} /></td>
                 <td className="td text-right"><NumberCell label={`${m.label} output`} step={0.01} value={m.output_per_1m} onChange={v => edit(d => { d.llm.models[key].output_per_1m = v })} /></td>
@@ -180,6 +202,8 @@ export default function Pricing() {
             ))}</tbody>
           </table>
         </div>
+        {p.llm.source && <p className="mt-3 text-[12px] text-ink-muted">{p.llm.source} · {p.llm.date}</p>}
+        <ReportLine r={report?.llm} label={t('AI prices')} className="mt-2" />
       </Card>
     </div>
   )

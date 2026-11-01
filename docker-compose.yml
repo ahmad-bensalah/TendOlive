@@ -33,7 +33,7 @@ services:
       RAG_TENDERS_FILE: /state/tenders.json      # the tender store n8n fills (POST /retrieve/tender)
       RAG_DB_DIR: /index/chroma_db               # the vector index: rebuilt at start when the knowledge base or the code changed
       RAG_CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
-      GCP_BILLING_API_KEY: ${GCP_BILLING_API_KEY:-}  # optional: Pricing page "Update cloud prices" for Google Cloud
+      GCP_BILLING_API_KEY: ${GCP_BILLING_API_KEY:-}  # optional: Pricing page "Update prices" for Google Cloud
       TZ: ${GENERIC_TIMEZONE:-Europe/Paris}
     volumes:
       - ./knowledge-base:/app/data               # records added in the web app are written here

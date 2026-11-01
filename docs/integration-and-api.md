@@ -134,7 +134,9 @@ team_fit, experience_fit, domain_fit, certification_fit, overall}`, `team_propos
 ### 4.3 Deck agents: `rfp/generate` and `rfp/regenerate` (teammate's workflows)
 
 `POST /webhook/rfp/generate` ("RFP 00 Main", credential MainWebhook) runs Agent 1 (requirements and solution), Agent 5
-(credibility: team, references), Agents 2+3 (diagrams), Agent 4 (budget from `pricing_catalog.json`), Agent 6 (reviewer),
+(credibility: team, references), Agents 2+3 (diagrams), Agent 4 (budget: people-days from the plan × the day rates, plus
+the monthly cloud and AI run, priced by code from `knowledge-base/pricing/pricing.json`, the file the Pricing page edits;
+`agents/catalog/pricing_catalog.json` is only the fallback when that file is missing), Agent 6 (reviewer),
 then publishes with `POST /api/decks`. Progress goes to `POST /api/generations/<runId>/progress`. `POST /webhook/rfp/regenerate`
 ("RFP 60", credential RegenWebhook) takes `{deckId, slideIndex, instruction?}` (instruction at most 200 characters) and
 answers one slide spec. It needs the deck's entry in the agents' registry (`/home/node/.n8n/rfp-registry`), written when

@@ -269,7 +269,7 @@ with `docker compose logs -f rag n8n`.
 | `PIPELINE_PRESET` | `test` (small limits) or `production`. Empty: n8n decides (editor runs use `test`) |
 | `FIRECRAWL_KEY` | Enables the portal sources and buyers' web pages. Without it, the BOAMP API still runs |
 | `BOT_APP_ID`, `BOT_APP_PASSWORD`, `BOT_TENANT_ID`, `BOT_NOTIFY_KEY`, `TEAMS_NOTIFY` | The Microsoft Teams bot (optional): [docs/teams-bot.md](docs/teams-bot.md) |
-| `GCP_BILLING_API_KEY` | Optional. Lets **Update cloud prices** on the Pricing page fetch Google Cloud's Paris prices (Cloud Billing API, free key). Azure prices need no key |
+| `GCP_BILLING_API_KEY` | Optional. Lets **Update prices** on the Pricing page fetch Google Cloud's Paris prices (Cloud Billing API, free key). Azure prices, the USD/EUR rate (ECB) and AI model prices (OpenRouter) need no key |
 
 Every setting is documented in [.env.example](.env.example). After changing `.env`, run
 `docker compose up -d --force-recreate n8n proposal-studio`; no rebuild is needed. The demo tenders use real public
