@@ -1,5 +1,6 @@
 """Atomic persistence for tender metadata and its latest RAG analysis."""
 import json
+from datetime import date, timedelta
 from pathlib import Path
 from threading import Lock
 
@@ -107,3 +108,69 @@ def clear() -> int:
             removed = 0
         _write({})
     return removed
+
+
+# ---------------------------------------------------------------- retention (docs/retention-policy.md)
+ARCHIVE_AFTER_DAYS = 0        # a tender is archived once its deadline has passed
+DELETE_AFTER_DAYS = 365       # an archived tender is deleted 12 months after it was archived
+
+
+def _deadline(tender: dict) -> date | None:
+    """The tender's deadline as a date, or None when it is missing or unreadable (never archived then)."""
+    try:
+        return date.fromisoformat(str(tender.get("deadline") or "")[:10])
+    except ValueError:
+        return None
+
+
+def _protected(tender: dict) -> bool:
+    """A tender OliveSoft decided to bid on is never archived nor deleted."""
+    return (tender.get("decision") or {}).get("decision") == "bid"
+
+
+def apply_retention(today: date | None = None, delete_after_days: int = DELETE_AFTER_DAYS, dry_run: bool = False) -> dict:
+    """Archive expired tenders without a bid decision; delete those archived for more than delete_after_days.
+
+    Archiving only sets `archived_at`: the tender stays in the store (hidden from the default list, kept for the
+    history of buyers and no-bid reasons). Deleting removes it. A tender with a "bid" decision, or without a readable
+    deadline, is never touched. dry_run = count only. Returns the counts and the ids concerned.
+    """
+    today = today or date.today()
+    limit = today - timedelta(days=delete_after_days)
+    archived, deleted = [], []
+    with _lock:
+        items = _read()
+        for tender_id, tender in list(items.items()):
+            if _protected(tender):
+                continue
+            since = tender.get("archived_at")
+            if since:
+                try:
+                    old = date.fromisoformat(str(since)[:10]) < limit
+                except ValueError:
+                    old = False
+                if old:
+                    deleted.append(tender_id)
+                    if not dry_run:
+                        del items[tender_id]
+                continue
+            deadline = _deadline(tender)
+            if deadline and deadline + timedelta(days=ARCHIVE_AFTER_DAYS) < today:
+                archived.append(tender_id)
+                if not dry_run:
+                    items[tender_id] = {**tender, "archived_at": today.isoformat()}
+        if not dry_run and (archived or deleted):
+            _write(items)
+    return {"date": today.isoformat(), "dry_run": dry_run, "archived": len(archived), "deleted": len(deleted),
+            "archived_ids": archived, "deleted_ids": deleted}
+
+
+def unarchive(tender_id: str) -> dict | None:
+    """Bring an archived tender back to the active list. Returns the tender, or None when no tender has this ID."""
+    with _lock:
+        items = _read()
+        if tender_id not in items:
+            return None
+        items[tender_id].pop("archived_at", None)
+        _write(items)
+        return items[tender_id]

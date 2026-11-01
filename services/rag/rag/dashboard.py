@@ -99,8 +99,29 @@ def examples():
 
 
 @router.get("/api/tenders")
-def list_tenders():
-    return {"tenders": tenders.list_all()}
+def list_tenders(archived: Literal["exclude", "include", "only"] = "exclude"):
+    """Stored tenders. Archived ones (expired without a bid, docs/retention-policy.md) are hidden unless asked for."""
+    items = tenders.list_all()
+    if archived == "exclude":
+        items = [t for t in items if not t.get("archived_at")]
+    elif archived == "only":
+        items = [t for t in items if t.get("archived_at")]
+    return {"tenders": items}
+
+
+@router.post("/api/tenders/retention")
+def run_retention(dry_run: bool = False):
+    """Archive expired tenders without a bid decision and delete those archived for more than 12 months.
+    Run weekly by ops/retention.sh; dry_run=true only counts."""
+    return tenders.apply_retention(dry_run=dry_run)
+
+
+@router.post("/api/tenders/{tender_id:path}/unarchive")
+def unarchive_tender(tender_id: str):
+    tender = tenders.unarchive(tender_id)
+    if not tender:
+        raise HTTPException(404, "Tender not found")
+    return tender
 
 
 @router.delete("/api/tenders")

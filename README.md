@@ -340,7 +340,8 @@ docker compose run --rm --no-deps rag python -m pytest \
 - **LLM quotas.** With one free Groq key for everything, market studies hit the per-minute limit; give Main its own
   provider (`LLM_PROVIDER`) and the decks theirs (`DECK_LLM_PROVIDER`).
 - **Demo buyers are not researched** unless listed in `PIPELINE_RESEARCH_DEMO_BUYERS`.
-- **Local only.** There is no multi-user or deployment setup, and RFP - Main is started by hand.
+- **Local only.** There is no multi-user setup yet (no login on the web app). What production needs, and how to deploy,
+  secure and operate it: [docs/production/](docs/production/README.md).
 
 Full list: [evaluation report §8](docs/evaluation-report.md#8-known-limitations).
 
@@ -348,6 +349,8 @@ Full list: [evaluation report §8](docs/evaluation-report.md#8-known-limitations
 
 | Document | Read it for |
 |---|---|
+| [docs/README.md](docs/README.md) | **Index of every document** |
+| [docs/production/](docs/production/README.md) | **Running it for real:** Azure deployment and costs, OliveSoft-only sign-in, security, operations (backup / restore / retention with `ops/`), user guide |
 | [docs/evaluation-report.md](docs/evaluation-report.md) | **Start here:** benchmark, end-to-end runs, deck quality, refine loop, test results, specification coverage |
 | [docs/architecture.md](docs/architecture.md) | The system, every node and data flow of the pipeline, the RAG service internals |
 | [docs/integration-and-api.md](docs/integration-and-api.md) | Contracts between services; API reference of the RAG, the studio and the n8n webhooks |

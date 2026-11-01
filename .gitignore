@@ -59,3 +59,6 @@ knowledge-base/just some profile*/
 
 # Teams app package built by services/teams-bot/appPackage/make_package.py (has the bot app id)
 services/teams-bot/appPackage/build/
+
+# ops/backup.sh output (contains .env and personal data)
+backups/

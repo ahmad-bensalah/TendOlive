@@ -148,6 +148,9 @@ services:
       TZ: ${GENERIC_TIMEZONE:-Europe/Paris}
       # the agents' webhooks output the request headers (X-API-Key): successful runs are not kept (docs/integration-and-api.md)
       EXECUTIONS_DATA_SAVE_ON_SUCCESS: ${EXECUTIONS_DATA_SAVE_ON_SUCCESS:-none}
+      # retention (docs/retention-policy.md): executions older than 14 days (336 h) are deleted by n8n itself
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: ${EXECUTIONS_DATA_MAX_AGE:-336}
     volumes:
       - n8n_data:/home/node/.n8n                  # database, encryption key, agents' registry (rfp-registry)
       - ./services/proposal-studio:/data/rfp-studio:ro   # the agents' prompts, catalog, workflows
