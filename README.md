@@ -51,16 +51,9 @@ This repository automates that chain and leaves the final decisions to a person.
 
 ## Workflow
 
-```mermaid
-flowchart LR
-    S[Tender sources<br/>BOAMP · portals · demo] --> C[Clean & dedupe]
-    C --> A[LLM analysis<br/>+ code checks]
-    A --> B[Buyer research<br/>& market study]
-    B --> R[RAG matching<br/>vs knowledge base]
-    R --> K[Rank & build<br/>proposal input]
-    K --> D[Deck agents<br/>generate slides]
-    D --> H([Human review:<br/>refine, edit, export])
-```
+<p align="center">
+  <img src="docs/architecture.gif" alt="Animated diagram, How TendOlive Turns a Tender into a Proposal: An n8n pipeline reads public tenders, checks every requirement, and drafts the deck." width="900">
+</p>
 
 Everything up to the deck runs automatically once **RFP - Main** is started from the n8n editor. In the evaluated runs
 it went from detection to a finished deck with no manual step in between. The last step is manual: a person reads the
